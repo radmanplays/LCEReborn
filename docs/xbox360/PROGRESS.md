@@ -21,13 +21,17 @@ Updated: 2026-12-28
 - The smoke C source passes host `cc -std=c11 -Wall -Wextra -Werror
   -fsyntax-only`; the build script passes `sh -n`, and the documented source
   paths exist. These checks do not test OXDK, XEX generation or Xbox behavior.
+- CMake 3.28.3 and Ninja 1.11.1 were installed for validation. A current
+  OXDK checkout was cloned outside the worktree and `./oxdk doctor` confirmed
+  that the host is Linux/x86_64 and reported only missing patched LLVM and
+  XDK components. The standalone CMake project and build script both reject
+  a missing XDK with the expected clear diagnostic.
 
 ## Blockers and unverified work
 
-- No OXDK checkout, Xenon-patched LLVM, XDK or SDK environment variables are
-  available in this workspace. The smoke XEX cannot be built here.
-- CMake is not installed in this workspace, so the standalone CMake project
-  could not be configured here.
+- OXDK is available only in `/tmp` for this environment and is not vendored;
+  Xenon-patched LLVM and a legal XDK are still unavailable. The smoke XEX
+  cannot be built here.
 - No Xbox 360 hardware/devkit or supported execution environment is available;
   boot, ABI, graphics and performance are untested.
 - No SDK version is confirmed compatible with OXDK.

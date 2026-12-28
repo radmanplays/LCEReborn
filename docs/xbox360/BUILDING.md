@@ -48,7 +48,7 @@ explicit Xbox game source set and platform backends.
 
 | Test | Status |
 | --- | --- |
-| CMake smoke-project configure | Not run: CMake, OXDK and XDK are not installed in this environment |
+| CMake smoke-project configure | Host CMake checks pass; XDK configuration correctly stops when `XDK_DIR` is absent |
 | `./oxdk doctor` | Not run: OXDK is not installed |
 | OXDK ABI test | Not run |
 | Minimal XEX compile/link | Not run |
