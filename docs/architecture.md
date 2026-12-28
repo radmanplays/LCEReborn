@@ -1,6 +1,8 @@
 # Architecture
 
-The game is one codebase with a platform layer underneath. Only the platform layer talks to the OS: Cafe OS and GX2 on Wii U, SDL 3 and OpenGL on PC. Game code reaches it through shared interfaces, and only checks which platform it's on where the behaviour actually differs, like mouse look on PC.
+The game is one codebase with platform-specific implementations. Wii U uses Cafe OS and GX2; PC uses SDL 3 and OpenGL. Some shared interfaces select concrete platform classes at compile time, and some game code checks the selected platform where behaviour differs.
+
+An experimental Xbox 360 port is being investigated on `feature/xbox360-oxdk-port`. It currently contains research documentation and a standalone OXDK smoke target only; it is not a game backend. See [the Xbox 360 architecture report](xbox360/ARCHITECTURE.md) and [progress](xbox360/PROGRESS.md).
 
 ## Layout
 

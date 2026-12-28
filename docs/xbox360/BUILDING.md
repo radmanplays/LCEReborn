@@ -1,0 +1,58 @@
+# Xbox 360 build status and instructions
+
+The Xbox 360 build is currently an isolated OXDK smoke XEX, not a port of the
+game. It tests only that a locally supplied OXDK/XDK can compile and link a
+small native title using the Xenon ABI. No proprietary SDK or game assets are
+included.
+
+## Prerequisites
+
+- A legally obtained Xbox 360 XDK, supplied locally (not in Git).
+- A local OXDK checkout with its required Xenon ABI LLVM toolchain built or
+  otherwise configured. See [OXDK.md](OXDK.md) and the
+  [OXDK setup guide](https://github.com/Horrible-Dev/OXDK/blob/main/docs/xbox360.md).
+- CMake 3.24+, GNU Make, and Python 3 as needed by OXDK.
+- A compatible Xbox 360 development environment or console for execution.
+  Hardware execution is not available/verified in this project environment.
+
+The XDK root must contain `lib/xbox/xboxkrnl.lib`. Point `OXDK_DIR` and
+`XDK_DIR` at your local paths; do not add those paths or files to the project.
+
+## Configure and build
+
+```sh
+cmake -S cmake/xbox360 -B build/xbox360 \
+  -DOXDK_DIR=/path/to/OXDK \
+  -DXDK_DIR=/path/to/extracted/XDK
+cmake --build build/xbox360 --target xbox360_smoke
+```
+
+Or use the convenience script:
+
+```sh
+OXDK_DIR=/path/to/OXDK XDK_DIR=/path/to/extracted/XDK scripts/build-xbox360.sh
+```
+
+The generated `build/xbox360/default.xex` is a minimal boot/runtime smoke
+test. It logs a line through the XDK debug channel and returns to firmware; it
+does not initialize graphics, audio, storage, controller input or networking.
+The title ID is unset, and it must not be treated as a save-capable game.
+
+The standalone CMake project intentionally does not configure or alter the
+top-level PC build. Do not use `-DLCE_PLATFORM_PC` or substitute Wii U source
+files to make this smoke target into a game build. The next build milestones
+are OXDK ABI sample verification, SDK-specific subsystem tests, then an
+explicit Xbox game source set and platform backends.
+
+## Verification status
+
+| Test | Status |
+| --- | --- |
+| CMake smoke-project configure | Not run: CMake, OXDK and XDK are not installed in this environment |
+| `./oxdk doctor` | Not run: OXDK is not installed |
+| OXDK ABI test | Not run |
+| Minimal XEX compile/link | Not run |
+| XEX boot on Xbox 360 | Not run; no console/development environment available |
+| Graphics, audio, controller, storage, networking and game initialization | Not implemented |
+| World load/save and Live multiplayer/cross-play | Not implemented or tested |
+| Existing PC/Wii U builds | Not rerun; changes are isolated docs and a standalone CMake target |

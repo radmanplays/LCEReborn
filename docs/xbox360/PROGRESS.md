@@ -1,0 +1,66 @@
+# Xbox 360 port progress
+
+Updated: 2026-12-28
+
+## Completed
+
+- Inspected the clean worktree, fork remote (`origin`), and existing branch;
+  created `feature/xbox360-oxdk-port`. No separate upstream remote is configured.
+- Mapped the existing CMake targets, PC/Wii U platform contracts, game
+  lifecycle, render/audio/input/storage/threading/networking, launcher and
+  Live components. See [ARCHITECTURE.md](ARCHITECTURE.md).
+- Reviewed current OXDK README, Xbox 360 guide, make configuration, LLVM ABI
+  patches/notes, diagnostics and samples. See [OXDK.md](OXDK.md).
+- Investigated the three requested platform references and recorded the
+  licensing/provenance restrictions; no external game code was reused. See
+  [REFERENCE_RESEARCH.md](REFERENCE_RESEARCH.md).
+- Recorded the 2.0.21119 and 2.0.21256.3 evidence and explicitly left both
+  compatibility results unverified. See [XDK_COMPATIBILITY.md](XDK_COMPATIBILITY.md).
+- Added an isolated CMake-to-OXDK minimal title smoke target and build guide.
+  It does not select or claim to implement an Xbox game backend.
+- The smoke C source passes host `cc -std=c11 -Wall -Wextra -Werror
+  -fsyntax-only`; the build script passes `sh -n`, and the documented source
+  paths exist. These checks do not test OXDK, XEX generation or Xbox behavior.
+
+## Blockers and unverified work
+
+- No OXDK checkout, Xenon-patched LLVM, XDK or SDK environment variables are
+  available in this workspace. The smoke XEX cannot be built here.
+- CMake is not installed in this workspace, so the standalone CMake project
+  could not be configured here.
+- No Xbox 360 hardware/devkit or supported execution environment is available;
+  boot, ABI, graphics and performance are untested.
+- No SDK version is confirmed compatible with OXDK.
+- There is no Xbox 360 backend for lifecycle, renderer/shaders, audio,
+  controller, storage/profile, filesystem, threads, memory, timing, sockets,
+  TLS or Live services. The existing PC/Wii U paths remain unchanged.
+- No Xbox-to-PC/Wii U Live session or multiplayer protocol compatibility has
+  been demonstrated.
+
+## Changed files
+
+- `docs/xbox360/ARCHITECTURE.md`
+- `docs/xbox360/OXDK.md`
+- `docs/xbox360/XDK_COMPATIBILITY.md`
+- `docs/xbox360/REFERENCE_RESEARCH.md`
+- `docs/xbox360/BUILDING.md`
+- `docs/xbox360/PROGRESS.md`
+- `cmake/xbox360/CMakeLists.txt`
+- `source/platform/xbox360/smoke/Makefile`
+- `source/platform/xbox360/smoke/main.c`
+- `scripts/build-xbox360.sh`
+- `docs/architecture.md`
+
+## Next actions
+
+1. With a legally supplied SDK and OXDK tree, run `oxdk doctor`, OXDK's ABI
+   and D3D9 samples, then build this repository's smoke XEX. Update the SDK
+   matrix only with recorded results.
+2. Verify an XDK title ID/storage sample and native input/audio/network APIs.
+3. Add platform selection, lifecycle and OS shims, then build and test an
+   explicit Xbox game-core target without changing PC/Wii U targets.
+4. Implement the renderer from the shared `C4JRender` contract; only then
+   advance game initialization/world tests, Live services and cross-play.
+
+No console behavior, valid XEX output, completed port feature, or multiplayer
+compatibility is claimed.
