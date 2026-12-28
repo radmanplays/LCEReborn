@@ -7,6 +7,10 @@ check for `lib/xbox/xboxkrnl.lib` and use both `include/xbox` and
 `TechPreview/Jul12Compiler/include/xbox`; the layout check is not a
 version-compatibility test.
 
+Independent repository evidence shows 21256.3 used with the Jul12 compiler
+and a root containing `bin/win32`, `include/xbox`, `lib/xbox`, and
+`TechPreview/Jul12Compiler`, but this does not establish OXDK compatibility.
+
 | SDK version | Evidence | OXDK compatibility | Notes |
 | --- | --- | --- | --- |
 | 2.0.21119 | The README for `LCERD/Minecraft-Xbox-360-Decompilation` names this version and says that project copies `XDK/include`, `XDK/lib`, and `XDK/bin` into a `Compiler` folder. It does not establish the OXDK layout or show an OXDK build. | **Unknown; not tested** | The README is evidence only for that project's stated toolchain. OXDK needs its own expected headers/tools and ABI-translated library path; matching the `xboxkrnl.lib` marker alone would not prove compatibility. |

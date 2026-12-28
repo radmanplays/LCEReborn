@@ -26,6 +26,14 @@ Updated: 2026-12-28
   that the host is Linux/x86_64 and reported only missing patched LLVM and
   XDK components. The standalone CMake project and build script both reject
   a missing XDK with the expected clear diagnostic.
+- With a marker-only fake XDK layout, the standalone CMake project configured
+  successfully and the `xbox360_doctor` target reached OXDK discovery. The
+  smoke build reached OXDK and stopped at missing patched LLVM; no SDK or
+  compiler binary was copied or committed.
+- The supplied archive.org hostname remained unresolvable in this environment,
+  so the 21256.3 archive was not downloaded or inspected. Independent public
+  build notes corroborate the 21256.3/Jul12 layout but remain untested with
+  OXDK.
 
 ## Blockers and unverified work
 

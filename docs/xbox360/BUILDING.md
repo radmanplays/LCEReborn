@@ -33,6 +33,14 @@ Or use the convenience script:
 OXDK_DIR=/path/to/OXDK XDK_DIR=/path/to/extracted/XDK scripts/build-xbox360.sh
 ```
 
+PowerShell:
+
+```powershell
+$env:OXDK_DIR="C:\path\to\OXDK"
+$env:XDK_DIR="C:\path\to\XDK"
+.\scripts\build-xbox360.ps1
+```
+
 The generated `build/xbox360/default.xex` is a minimal boot/runtime smoke
 test. It logs a line through the XDK debug channel and returns to firmware; it
 does not initialize graphics, audio, storage, controller input or networking.
