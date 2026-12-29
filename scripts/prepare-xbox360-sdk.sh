@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cache_root=${LCE_XBOX360_SDK_CACHE:-/tmp/lce-xbox360-sdk}
-xdk_root=${LCE_XBOX360_XDK_DIR:-$cache_root/XDK}
+xdk_root=${LCE_XBOX360_XDK_DIR:-$cache_root/extracted/XDK}
 archive_url=${XDK_ARCHIVE_URL:-https://archive.org/download/xbox-360-sdk-21256.3_202204/XBOX360%20SDK%2021256.3.zip}
 expected_sha256=efec946c7b4436d53a6c41bb6bcff8373387ec97557e92f0ef672c85eadc4bc7
 
@@ -22,8 +21,11 @@ else
   archive="$cache_root/sdk-21256.3.zip"
   if [[ ! -f "$archive" ]]; then
     echo "Downloading the user-supplied 21256.3 SDK archive..." >&2
+    partial="$archive.part"
+    rm -f -- "$partial"
     curl --fail --location --retry 5 --retry-delay 5 \
-      --connect-timeout 20 --output "$archive" "$archive_url"
+      --connect-timeout 20 --output "$partial" "$archive_url"
+    mv -- "$partial" "$archive"
   fi
 
   rm -rf "$cache_root/archive"
@@ -43,12 +45,13 @@ if [[ "$actual_sha256" != "$expected_sha256" ]]; then
   exit 3
 fi
 
-mkdir -p "$xdk_root"
+extract_root=${LCE_XBOX360_EXTRACT_DIR:-$cache_root/extracted}
+mkdir -p "$extract_root"
 scratch=$(mktemp -d "$cache_root/cabs.XXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 
-offsets=(438272 174654055 250828290 379237894 447533807 509109656 543946771 632465480
-         662612601 789777119 825764658 910665123 1129913590 1408044771)
+offsets=(438272 174654055 250828290 379237894 447533807 509109656 543946771 602771722
+         632465480 662612601 789777119 825764658 910665123 1129913590 1408044771)
 installer_size=$(stat -c '%s' "$installer")
 
 for ((index=0; index<${#offsets[@]}; index++)); do
@@ -62,17 +65,20 @@ for ((index=0; index<${#offsets[@]}; index++)); do
   cabinet="$scratch/payload-$index.cab"
   dd if="$installer" of="$cabinet" iflag=skip_bytes,count_bytes \
     skip="$start" count="$length" status=none
-  7z x -y "-o$xdk_root" "$cabinet" >/dev/null
+  7z x -y "-o$extract_root" "$cabinet" >/dev/null
 done
 
-if [[ -f /tmp/OXDK/xbox/tools/normalize-xdk.sh ]]; then
-  sh /tmp/OXDK/xbox/tools/normalize-xdk.sh "$xdk_root" >/dev/null
-fi
-
-marker=$(find "$xdk_root" -type f -iname 'xboxkrnl.lib' -print -quit)
+marker=$(find "$extract_root" -type f -iname 'xboxkrnl.lib' -print -quit)
 if [[ -z "$marker" ]]; then
   echo "Extraction completed but lib/xbox/xboxkrnl.lib was not found." >&2
   exit 4
 fi
 marker_dir=$(cd "$(dirname "$marker")/../.." && pwd)
-echo "$marker_dir"
+xdk_root=$marker_dir
+
+normalizer=${OXDK_DIR:+$OXDK_DIR/xbox/tools/normalize-xdk.sh}
+if [[ -n "$normalizer" && -f "$normalizer" ]]; then
+  sh "$normalizer" "$xdk_root" >/dev/null
+fi
+
+echo "$xdk_root"

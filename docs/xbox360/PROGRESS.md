@@ -38,6 +38,9 @@ Updated: 2026-12-28
   at DNS resolution for `archive.org`; no fallback mirror was used because
   the task requires legitimate SDK provenance and the mirror risk was not
   acceptable.
+- Added a manual GitHub Actions metadata-only connectivity check. It does not
+  fetch or publish SDK payload bytes; it can establish whether a hosted runner
+  resolves the supplied archive and read its public file metadata.
 - Added `scripts/prepare-xbox360-sdk.sh` to extract the hash-pinned 21256.3
   installer outside the repository and normalize the resulting XDK tree. It
   refuses unknown installer bytes and never adds SDK files to Git.

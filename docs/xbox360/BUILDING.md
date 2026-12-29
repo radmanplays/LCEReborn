@@ -54,6 +54,15 @@ Extracted SDK files stay under `/tmp` or `LCE_XBOX360_SDK_CACHE` and are never
 copied into Git. The script also supports `XDK_ARCHIVE_URL` for a local/accessible
 archive URL; the default is the supplied Internet Archive item.
 
+The manually dispatched `Xbox 360 SDK endpoint check` workflow tests DNS and
+reads only the Archive.org item's public metadata from a GitHub-hosted runner.
+It does not fetch the SDK payload or make it available as an artifact. This can
+show whether the runner can reach the metadata service, but it is not a route
+for transferring proprietary SDK files into this repository or worktree.
+The preparation script requires `curl`, `unzip`, `7z`, `dd`, `sha256sum`, and
+`find`; for case-sensitive Linux hosts, set `OXDK_DIR` so the script can use
+OXDK's filename normalizer after extraction.
+
 The generated `build/xbox360/default.xex` is a minimal boot/runtime smoke
 test. It logs a line through the XDK debug channel and returns to firmware; it
 does not initialize graphics, audio, storage, controller input or networking.
