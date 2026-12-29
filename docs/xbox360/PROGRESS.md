@@ -38,14 +38,6 @@ Updated: 2026-12-29
   at DNS resolution for `archive.org`; no fallback mirror was used because
   the task requires legitimate SDK provenance and the mirror risk was not
   acceptable.
-- Added a manual GitHub Actions metadata-only connectivity check. It is
-  designed to check archive reachability without fetching or publishing SDK
-  payload bytes, but has not run.
-- Attempted to dispatch the probe from the feature branch; GitHub returned
-  404 because this workflow is not on the repository default branch. It will
-  require landing/merging the workflow before manual dispatch is permitted.
-- The root fork's GitHub Actions API denied workflow-permissions access
-  (403); do not interpret the metadata probe as having run on a hosted runner.
 - Added `scripts/prepare-xbox360-sdk.sh` to extract the hash-pinned 21256.3
   installer outside the repository and normalize the resulting XDK tree. It
   requires a locally supplied installer/archive, refuses unknown installer
@@ -56,6 +48,20 @@ Updated: 2026-12-29
 - Exercised SDK preparation using a synthetic ZIP: the expected installer was
   extracted, then rejected by the SHA-256 guard before any SDK contents were
   unpacked. An empty cache also exits with a clear message and does not fetch.
+- Audited the OXDK sample integration against the checked-out OXDK Makefiles.
+  Sample sources are copied into the build tree (their compile rules emit
+  object files in the working directory), OXDK/XDK/output/ABI settings are
+  passed as make command-line variables, and only the assembly-shim
+  `d3dclear` sample uses SysV ABI. The smoke title explicitly selects Xenon ABI.
+- Added host-buildable controller normalization and platform subsystem
+  lifecycle/rollback code plus preliminary graphics, audio, input, filesystem,
+  storage, memory, threading, networking and clock service contracts.
+- Added SDK-independent tests for controller deadzone/scaling, button and
+  trigger mapping, connection transitions, subsystem initialization order,
+  failure rollback and invalid configuration. `python3
+  tools/tests/run_xbox360_portable_tests.py` passes with the host compiler.
+- Removed the unused SDK endpoint-check GitHub Actions workflow; SDK acquisition
+  remains local-only and no CI workflow is used as a proxy.
 
 ## Blockers and unverified work
 
@@ -65,9 +71,11 @@ Updated: 2026-12-29
 - No Xbox 360 hardware/devkit or supported execution environment is available;
   boot, ABI, graphics and performance are untested.
 - No SDK version is confirmed compatible with OXDK.
-- There is no Xbox 360 backend for lifecycle, renderer/shaders, audio,
-  controller, storage/profile, filesystem, threads, memory, timing, sockets,
-  TLS or Live services. The existing PC/Wii U paths remain unchanged.
+- The new lifecycle coordinator and service contracts have no native XDK
+  adapters and are not wired into the game. The Xbox renderer/shaders, audio,
+  input polling, storage/profile, filesystem, threads, memory, timing, sockets,
+  TLS and Live services remain unimplemented. Existing PC/Wii U paths remain
+  unchanged.
 - No Xbox-to-PC/Wii U Live session or multiplayer protocol compatibility has
   been demonstrated.
 
@@ -79,10 +87,14 @@ Updated: 2026-12-29
 - `docs/xbox360/REFERENCE_RESEARCH.md`
 - `docs/xbox360/BUILDING.md`
 - `docs/xbox360/PROGRESS.md`
-- `.github/workflows/xbox360-sdk-endpoint-check.yml`
 - `cmake/xbox360/CMakeLists.txt`
 - `source/platform/xbox360/smoke/Makefile`
 - `source/platform/xbox360/smoke/main.c`
+- `source/platform/xbox360/Xbox360Platform.cpp`
+- `source/platform/xbox360/Xbox360Platform.hpp`
+- `source/platform/xbox360/Xbox360Services.hpp`
+- `tools/tests/xbox360_portable_test.cpp`
+- `tools/tests/run_xbox360_portable_tests.py`
 - `scripts/build-xbox360.sh`
 - `scripts/build-xbox360.ps1`
 - `scripts/prepare-xbox360-sdk.sh`
@@ -90,14 +102,16 @@ Updated: 2026-12-29
 
 ## Next actions
 
-1. With a legally supplied SDK and OXDK tree, run `oxdk doctor`, OXDK's ABI
+1. Integrate host-tested service contracts with existing interfaces only after
+   mapping each contract to actual engine call sites; define unsupported
+   features/errors explicitly.
+2. With a legally supplied SDK and OXDK tree, run `oxdk doctor`, OXDK's ABI
    and D3D9 samples, then build this repository's smoke XEX. Update the SDK
    matrix only with recorded results.
-2. Verify an XDK title ID/storage sample and native input/audio/network APIs.
-3. Add platform selection, lifecycle and OS shims, then build and test an
-   explicit Xbox game-core target without changing PC/Wii U targets.
-4. Implement the renderer from the shared `C4JRender` contract; only then
-   advance game initialization/world tests, Live services and cross-play.
+3. Verify XDK title ID/storage behavior and native input/audio/network APIs.
+4. Add platform selection and OS shims, then build an explicit Xbox game-core
+   target without changing PC/Wii U targets. Implement the renderer from the
+   shared `C4JRender` contract before advancing world, Live or cross-play work.
 
 No console behavior, valid XEX output, completed port feature, or multiplayer
 compatibility is claimed.
