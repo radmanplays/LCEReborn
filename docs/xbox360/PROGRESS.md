@@ -62,6 +62,10 @@ Updated: 2026-12-29
   tools/tests/run_xbox360_portable_tests.py` passes with the host compiler.
 - Removed the unused SDK endpoint-check GitHub Actions workflow; SDK acquisition
   remains local-only and no CI workflow is used as a proxy.
+- Pulled the newly added OXDK build workflow from the fork and changed it to a
+  manual build on a self-hosted `xbox360` runner. It requires local runner
+  variables for the licensed XDK and Xenon-patched LLVM, pins OXDK, and no
+  longer downloads/caches SDK contents from an external archive.
 
 ## Blockers and unverified work
 

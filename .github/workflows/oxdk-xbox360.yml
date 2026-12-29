@@ -8,18 +8,9 @@ on:
       - ".github/workflows/oxdk-xbox360.yml"
       - "cmake/xbox360/**"
       - "source/platform/xbox360/**"
+      - "tools/tests/xbox360_portable_test.cpp"
+      - "tools/tests/run_xbox360_portable_tests.py"
   workflow_dispatch:
-    inputs:
-      sdk_url:
-        description: "URL of the Xbox 360 SDK ZIP/self-extracting archive"
-        required: true
-        default: "https://archive.org/download/xbox-360-sdk-21256.3_202204/XBOX360%20SDK%2021256.3.zip"
-        type: string
-      sdk_version:
-        description: "Cache version; change this when the SDK archive changes"
-        required: true
-        default: "21256.3"
-        type: string
 
 permissions:
   contents: read
@@ -30,159 +21,98 @@ concurrency:
 
 jobs:
   build-xex:
-    name: Prepare OXDK/XDK and build XEX2
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    name: Build smoke XEX2 with locally supplied XDK
+    runs-on: [self-hosted, linux, xbox360]
+    timeout-minutes: 90
     env:
       OXDK_DIR: ${{ github.workspace }}/.cache/oxdk
-      OXDK_LLVM: ${{ github.workspace }}/.cache/oxdk-llvm/build
-      XDK_CACHE_DIR: ${{ github.workspace }}/.cache/xdk
-      SDK_URL: ${{ inputs.sdk_url || 'https://archive.org/download/xbox-360-sdk-21256.3_202204/XBOX360%20SDK%2021256.3.zip' }}
-      SDK_VERSION: ${{ inputs.sdk_version || '21256.3' }}
+      XDK_DIR: ${{ vars.XDK_DIR }}
+      OXDK_LLVM: ${{ vars.OXDK_LLVM }}
+      OXDK_COMMIT: 391a4196c40508c3825ee25c783490906d20cd85
 
     steps:
       - name: Check out LCEReborn
         uses: actions/checkout@v4
 
-      - name: Install host tools
+      - name: Validate locally provisioned tools and XDK
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential cabextract cmake curl git ninja-build python3 unzip
-          df -h /
+          set -euo pipefail
+          for tool in cmake make git python3 ninja c++; do
+            command -v "$tool" >/dev/null || {
+              echo "The self-hosted Xbox 360 runner is missing required tool: $tool" >&2
+              exit 1
+            }
+          done
+          if [[ -z "$XDK_DIR" || ! -f "$XDK_DIR/lib/xbox/xboxkrnl.lib" ]]; then
+            echo "Configure the repository variable XDK_DIR to a locally supplied, licensed XDK root containing lib/xbox/xboxkrnl.lib." >&2
+            exit 1
+          fi
+          if [[ -z "$OXDK_LLVM" ]]; then
+            echo "Configure OXDK_LLVM to the installed Xenon-patched LLVM build directory." >&2
+            exit 1
+          fi
+          for tool in clang clang++ ld.lld llvm-ar llvm-objcopy llvm-nm; do
+            if [[ ! -x "$OXDK_LLVM/bin/$tool" ]]; then
+              echo "Missing Xenon-patched LLVM tool: $OXDK_LLVM/bin/$tool" >&2
+              exit 1
+            fi
+          done
+          test -d "$XDK_DIR/include/xbox"
+          test -d "$XDK_DIR/TechPreview/Jul12Compiler/include/xbox"
 
-      - name: Check out OXDK
+      - name: Check out pinned OXDK
+        shell: bash
         run: |
-          git clone --depth 1 https://github.com/Horrible-Dev/OXDK.git "$OXDK_DIR"
+          set -euo pipefail
+          mkdir -p "$(dirname "$OXDK_DIR")"
+          git init "$OXDK_DIR"
+          git -C "$OXDK_DIR" remote add origin https://github.com/Horrible-Dev/OXDK.git
+          git -C "$OXDK_DIR" fetch --depth 1 origin "$OXDK_COMMIT"
+          git -C "$OXDK_DIR" checkout --detach FETCH_HEAD
           test -f "$OXDK_DIR/oxdk.mk"
           test -f "$OXDK_DIR/xbox360/xbox360.mk"
 
-      - name: Restore Xbox 360 SDK cache
-        id: xdk-cache
-        uses: actions/cache@v4
-        with:
-          path: .cache/xdk
-          key: xdk-${{ runner.os }}-${{ inputs.sdk_version || '21256.3' }}-extractor-v2
-
-      - name: Download and extract Xbox 360 SDK
-        if: steps.xdk-cache.outputs.cache-hit != 'true'
+      - name: Verify OXDK and local SDK
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$XDK_CACHE_DIR/archive" "$XDK_CACHE_DIR/cabs" "$XDK_CACHE_DIR/extracted"
-          curl --fail --location --retry 5 --retry-all-errors "$SDK_URL" \
-            --output "$XDK_CACHE_DIR/archive/xbox360-sdk.zip"
-          unzip -q "$XDK_CACHE_DIR/archive/xbox360-sdk.zip" -d "$XDK_CACHE_DIR/archive/unpacked"
-
-          # XDK installers are PE self-extractors with CABs appended after the PE image.
-          # Do not scan the whole binary for MSCF: compressed payloads can contain false signatures.
-          extractor="$XDK_CACHE_DIR/archive/xdk_extract.py"
-          curl --fail --location --retry 5 --retry-all-errors \
-            "https://raw.githubusercontent.com/GoobyCorp/Xbox-360-Crypto/ad62bee90e0342cbfe482a4dddf60f9a0f456660/xdk_extract.py" \
-            --output "$extractor"
-
-          mapfile -d '' installers < <(find "$XDK_CACHE_DIR/archive/unpacked" -type f -iname '*.exe' -print0)
-          if (("${#installers[@]}" == 0)); then
-            echo "The SDK ZIP contains no Windows installer executable." >&2
-            find "$XDK_CACHE_DIR/archive/unpacked" -maxdepth 3 -type f -printf '%p (%s bytes)\\n' | head -80
-            exit 1
-          fi
-
-          extracted=0
-          attempt=0
-          for installer in "${installers[@]}"; do
-            attempt_dir="$XDK_CACHE_DIR/cabs/attempt-$attempt"
-            mkdir -p "$attempt_dir"
-            echo "Trying XDK self-extractor: $installer"
-            if python3 "$extractor" "$installer" "$attempt_dir" --prefix cabinet; then
-              candidates=("$attempt_dir"/*.cab)
-              if (("${#candidates[@]}" > 0)); then
-                cp "${candidates[@]}" "$XDK_CACHE_DIR/cabs/"
-                extracted=1
-                break
-              fi
-            fi
-            attempt=$((attempt + 1))
-          done
-
-          if (( extracted == 0 )); then
-            echo "Could not extract appended CABs from any installer executable." >&2
-            exit 1
-          fi
-
-          shopt -s nullglob
-          cabinets=("$XDK_CACHE_DIR"/cabs/cabinet_*.cab)
-          if (("${#cabinets[@]}" != 16)); then
-            echo "Expected 16 XDK CABs per OXDK's extraction notes; found ${#cabinets[@]}." >&2
-            ls -lah "$XDK_CACHE_DIR/cabs"
-            exit 1
-          fi
-          for cabinet in "${cabinets[@]}"; do
-            cabextract --quiet --directory "$XDK_CACHE_DIR/extracted" "$cabinet"
-          done
-
-          sdk_lib=$(find "$XDK_CACHE_DIR/extracted" -type f -path '*/lib/xbox/xboxkrnl.lib' -print -quit)
-          if [[ -z "$sdk_lib" ]]; then
-            echo "Could not find lib/xbox/xboxkrnl.lib in the extracted SDK." >&2
-            find "$XDK_CACHE_DIR/extracted" -maxdepth 4 -type d | head -80
-            exit 1
-          fi
-          sdk_root="${sdk_lib%/lib/xbox/xboxkrnl.lib}"
-          mkdir -p "$XDK_CACHE_DIR/installed"
-          cp -a "$sdk_root/." "$XDK_CACHE_DIR/installed/"
-          "$OXDK_DIR/xbox/tools/normalize-xdk.sh" "$XDK_CACHE_DIR/installed"
-          test -f "$XDK_CACHE_DIR/installed/lib/xbox/xboxkrnl.lib"
-
-      - name: Restore patched LLVM compiler cache
-        id: llvm-cache
-        uses: actions/cache@v4
-        with:
-          path: .cache/oxdk-llvm
-          key: oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-${{ hashFiles('.cache/oxdk/scripts/build-llvm.sh', '.cache/oxdk/xbox360/llvm/*.patch') }}
-
-      - name: Build patched Xenon LLVM toolchain
-        if: steps.llvm-cache.outputs.cache-hit != 'true'
-        run: |
-          "$OXDK_DIR/scripts/build-llvm.sh" "${{ github.workspace }}/.cache/oxdk-llvm"
-          test -x "$OXDK_LLVM/bin/clang"
-          test -x "$OXDK_LLVM/bin/ld.lld"
-
-      - name: Verify OXDK and SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          export XDK_DIR="$XDK_CACHE_DIR/installed"
-          export OXDK_LLVM
+          export OXDK_LLVM XDK_DIR
+          local_xdk_dir="$XDK_DIR"
           cd "$OXDK_DIR"
           . scripts/oxdk-env.sh xbox360
+          export XDK_DIR="$local_xdk_dir"
           ./oxdk doctor
           clang --version
           test -f "$XDK_DIR/lib/xbox/xboxkrnl.lib"
 
       - name: Configure Xbox 360 smoke build
         run: |
-          export XDK_DIR="$XDK_CACHE_DIR/installed"
           cmake -S cmake/xbox360 -B build/xbox360 -G Ninja \
             -DOXDK_DIR="$OXDK_DIR" \
             -DXDK_DIR="$XDK_DIR"
 
-      - name: Build LCEReborn smoke XEX and OXDK ABI sample
+      - name: Run SDK-independent platform tests
+        run: python3 tools/tests/run_xbox360_portable_tests.py
+
+      - name: Build smoke XEX and OXDK ABI sample
         shell: bash
         run: |
           set -euo pipefail
-          export XDK_DIR="$XDK_CACHE_DIR/installed"
-          export OXDK_LLVM
+          export OXDK_LLVM XDK_DIR
+          local_xdk_dir="$XDK_DIR"
           cd "$OXDK_DIR"
           . scripts/oxdk-env.sh xbox360
+          export XDK_DIR="$local_xdk_dir"
           cd "$GITHUB_WORKSPACE"
           cmake --build build/xbox360 --target xbox360_smoke xbox360_abitest --parallel 2
           test -s build/xbox360/default.xex
           test -s build/xbox360/samples/abitest/default.xex
 
-      - name: Upload XEX2 artifacts
+      - name: Upload smoke XEX artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: lcereborn-xbox360-xex
+          name: lcereborn-xbox360-smoke-xex
           path: |
             build/xbox360/default.xex
             build/xbox360/samples/abitest/default.xex
