@@ -147,7 +147,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache/oxdk-llvm
-          key: oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-${{ hashFiles('.cache/oxdk/scripts/build-llvm.sh', '.cache/oxdk/xbox360/llvm/*.patch') }}
+          key: oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-objdump-v2-${{ hashFiles('.cache/oxdk/scripts/build-llvm.sh', '.cache/oxdk/xbox360/llvm/*.patch') }}
+          restore-keys: |
+            oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-
 
       - name: Build patched Xenon LLVM toolchain
         id: llvm-build
@@ -157,12 +159,18 @@ jobs:
           test -x "$OXDK_LLVM/bin/clang"
           test -x "$OXDK_LLVM/bin/ld.lld"
 
+      - name: Build LLVM objdump required by OXDK linker
+        id: llvm-objdump
+        run: |
+          ninja -C "$OXDK_LLVM" llvm-objdump
+          test -x "$OXDK_LLVM/bin/llvm-objdump"
+
       - name: Save patched LLVM compiler cache
-        if: ${{ !cancelled() && steps.llvm-cache.outputs.cache-hit != 'true' && steps.llvm-build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.llvm-cache.outputs.cache-hit != 'true' && steps.llvm-objdump.outcome == 'success' }}
         uses: actions/cache/save@v4
         with:
           path: .cache/oxdk-llvm
-          key: oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-${{ hashFiles('.cache/oxdk/scripts/build-llvm.sh', '.cache/oxdk/xbox360/llvm/*.patch') }}
+          key: oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-objdump-v2-${{ hashFiles('.cache/oxdk/scripts/build-llvm.sh', '.cache/oxdk/xbox360/llvm/*.patch') }}
 
       - name: Verify OXDK and SDK
         shell: bash
@@ -175,6 +183,7 @@ jobs:
           . scripts/oxdk-env.sh xbox360
           ./oxdk doctor
           clang --version
+          llvm-objdump --version
           test -f "$XDK_DIR/lib/xbox/xboxkrnl.lib"
 
       - name: Configure Xbox 360 smoke build
