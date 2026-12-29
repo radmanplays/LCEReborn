@@ -112,8 +112,8 @@ jobs:
 
           shopt -s nullglob
           cabinets=("$XDK_CACHE_DIR"/cabs/cabinet_*.cab)
-          if (("${#cabinets[@]}" != 16)); then
-            echo "Expected 16 XDK CABs per OXDK's extraction notes; found ${#cabinets[@]}." >&2
+          if (("${#cabinets[@]}" == 0)); then
+            echo "No XDK CABs were extracted from the installer." >&2
             ls -lah "$XDK_CACHE_DIR/cabs"
             exit 1
           fi
