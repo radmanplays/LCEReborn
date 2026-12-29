@@ -41,6 +41,19 @@ $env:XDK_DIR="C:\path\to\XDK"
 .\scripts\build-xbox360.ps1
 ```
 
+Locally supplied SDK installer preparation:
+
+```sh
+XDK_INSTALLER=/absolute/path/to/"XBOX360 SDK 21256.3.exe" \
+scripts/prepare-xbox360-sdk.sh
+```
+
+The supplied preparation script accepts only the pinned installer SHA-256
+`efec946c7b4436d53a6c41bb6bcff8373387ec97557e92f0ef672c85eadc4bc7`.
+Extracted SDK files stay under `/tmp` or `LCE_XBOX360_SDK_CACHE` and are never
+copied into Git. The script also supports `XDK_ARCHIVE_URL` for a local/accessible
+archive URL; the default is the supplied Internet Archive item.
+
 The generated `build/xbox360/default.xex` is a minimal boot/runtime smoke
 test. It logs a line through the XDK debug channel and returns to firmware; it
 does not initialize graphics, audio, storage, controller input or networking.

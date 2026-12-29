@@ -34,6 +34,12 @@ Updated: 2026-12-28
   so the 21256.3 archive was not downloaded or inspected. Independent public
   build notes corroborate the 21256.3/Jul12 layout but remain untested with
   OXDK.
+- Added `scripts/prepare-xbox360-sdk.sh` to extract the hash-pinned 21256.3
+  installer outside the repository and normalize the resulting XDK tree. It
+  refuses unknown installer bytes and never adds SDK files to Git.
+- CMake now exposes `xbox360_abitest`, `xbox360_d3dclear`, `xbox360_title`,
+  `xbox360_smoke`, and `xbox360_doctor` targets. The targets are configured
+  and listed successfully; execution still requires patched LLVM and a real XDK.
 
 ## Blockers and unverified work
 

@@ -38,3 +38,17 @@ add_custom_target(xbox360_doctor
   WORKING_DIRECTORY "${OXDK_DIR}"
   COMMENT "Checking local OXDK/XDK discovery"
   VERBATIM)
+
+foreach(LCE_OXDK_SAMPLE IN ITEMS abitest d3dclear title)
+  add_custom_target(xbox360_${LCE_OXDK_SAMPLE}
+    COMMAND "${CMAKE_COMMAND}" -E env
+            "OXDK_DIR=${OXDK_DIR}"
+            "XDK_DIR=${XDK_DIR}"
+            "OXDK_TARGET=xbox360"
+            "XENON_ABI=1"
+            "OUTPUT_DIR=${CMAKE_BINARY_DIR}/samples/${LCE_OXDK_SAMPLE}"
+            "${LCE_MAKE_EXECUTABLE}" -C "${OXDK_DIR}/xbox360/samples/${LCE_OXDK_SAMPLE}"
+    BYPRODUCTS "${CMAKE_BINARY_DIR}/samples/${LCE_OXDK_SAMPLE}/default.xex"
+    COMMENT "Building OXDK Xbox 360 ${LCE_OXDK_SAMPLE} sample"
+    VERBATIM)
+endforeach()

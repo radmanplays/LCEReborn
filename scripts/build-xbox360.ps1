@@ -1,5 +1,9 @@
 $ErrorActionPreference = "Stop"
 
+param(
+    [string]$Target = "xbox360_smoke"
+)
+
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $BuildDir = if ($env:LCE_XBOX360_BUILD_DIR) {
     $env:LCE_XBOX360_BUILD_DIR
@@ -17,4 +21,4 @@ if (-not $env:XDK_DIR) {
 cmake -S (Join-Path $RepoRoot "cmake/xbox360") -B $BuildDir `
     -DOXDK_DIR=$env:OXDK_DIR `
     -DXDK_DIR=$env:XDK_DIR
-cmake --build $BuildDir --target xbox360_smoke
+cmake --build $BuildDir --target $Target
