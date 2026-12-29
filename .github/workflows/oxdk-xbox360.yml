@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 360
     env:
       OXDK_DIR: ${{ github.workspace }}/.cache/oxdk
-      OXDK_LLVM: ${{ runner.temp }}/oxdk-llvm/build
+      OXDK_LLVM: ${{ github.workspace }}/.cache/oxdk-llvm/build
       XDK_CACHE_DIR: ${{ github.workspace }}/.cache/xdk
       SDK_URL: ${{ inputs.sdk_url || 'https://archive.org/download/xbox-360-sdk-21256.3_202204/XBOX360%20SDK%2021256.3.zip' }}
       SDK_VERSION: ${{ inputs.sdk_version || '21256.3' }}
@@ -134,13 +134,13 @@ jobs:
         id: llvm-cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/oxdk-llvm
+          path: .cache/oxdk-llvm
           key: oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-${{ hashFiles('.cache/oxdk/scripts/build-llvm.sh', '.cache/oxdk/xbox360/llvm/*.patch') }}
 
       - name: Build patched Xenon LLVM toolchain
         if: steps.llvm-cache.outputs.cache-hit != 'true'
         run: |
-          "$OXDK_DIR/scripts/build-llvm.sh" "${{ runner.temp }}/oxdk-llvm"
+          "$OXDK_DIR/scripts/build-llvm.sh" "${{ github.workspace }}/.cache/oxdk-llvm"
           test -x "$OXDK_LLVM/bin/clang"
           test -x "$OXDK_LLVM/bin/ld.lld"
 
