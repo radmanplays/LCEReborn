@@ -11,7 +11,8 @@ if [ -z "${OXDK_DIR:-}" ]; then
     exit 2
 fi
 if [ -z "${XDK_DIR:-}" ]; then
-    if [ -n "${XDK_INSTALLER:-}" ] || [ -f "${LCE_XBOX360_SDK_CACHE:-/tmp/lce-xbox360-sdk}/XBOX360 SDK 21256.3.exe" ] ||
+    if [ -n "${XDK_INSTALLER:-}" ] || [ -n "${XDK_ARCHIVE:-}" ] ||
+       [ -f "${LCE_XBOX360_SDK_CACHE:-/tmp/lce-xbox360-sdk}/XBOX360 SDK 21256.3.exe" ] ||
        [ -f "${LCE_XBOX360_SDK_CACHE:-/tmp/lce-xbox360-sdk}/sdk-21256.3.zip" ]; then
         XDK_DIR=$("$repo_root/scripts/prepare-xbox360-sdk.sh")
     else

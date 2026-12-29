@@ -48,19 +48,26 @@ XDK_INSTALLER=/absolute/path/to/"XBOX360 SDK 21256.3.exe" \
 scripts/prepare-xbox360-sdk.sh
 ```
 
+Or pass a locally downloaded ZIP using `XDK_ARCHIVE=/path/to/sdk.zip`. The
+script never downloads SDK files; you must obtain the installer/archive
+yourself under the applicable Microsoft license.
+
 The supplied preparation script accepts only the pinned installer SHA-256
 `efec946c7b4436d53a6c41bb6bcff8373387ec97557e92f0ef672c85eadc4bc7`.
 Extracted SDK files stay under `/tmp` or `LCE_XBOX360_SDK_CACHE` and are never
-copied into Git. The script also supports `XDK_ARCHIVE_URL` for a local/accessible
-archive URL; the default is the supplied Internet Archive item.
+copied into Git. If you have already obtained the installer under the relevant
+Microsoft license, set `XDK_INSTALLER` to that local file.
 
-The manually dispatched `Xbox 360 SDK endpoint check` workflow tests DNS and
-reads only the Archive.org item's public metadata from a GitHub-hosted runner.
-It does not fetch the SDK payload or make it available as an artifact. This can
-show whether the runner can reach the metadata service, but it is not a route
-for transferring proprietary SDK files into this repository or worktree.
-The preparation script requires `curl`, `unzip`, `7z`, `dd`, `sha256sum`, and
-`find`; for case-sensitive Linux hosts, set `OXDK_DIR` so the script can use
+The manually dispatched `Xbox 360 SDK endpoint check` workflow is present on
+the feature branch. GitHub only permits manual dispatch for workflows present
+on the repository's default branch, so it cannot be run from this branch
+without merging the workflow first. When available, it tests DNS and reads only
+the Archive.org item's public metadata from a GitHub-hosted runner. It does not
+fetch the SDK payload or make it available as an artifact. This can show
+whether the runner can reach the metadata service, but it is not a route for
+transferring proprietary SDK files into this repository or worktree.
+The preparation script requires Python 3, `7z`, `dd`, `sha256sum`, and `find`;
+for case-sensitive Linux hosts, set `OXDK_DIR` so the script can use
 OXDK's filename normalizer after extraction.
 
 The generated `build/xbox360/default.xex` is a minimal boot/runtime smoke
@@ -78,10 +85,10 @@ explicit Xbox game source set and platform backends.
 
 | Test | Status |
 | --- | --- |
-| CMake smoke-project configure | Host CMake checks pass; XDK configuration correctly stops when `XDK_DIR` is absent |
-| `./oxdk doctor` | Not run: OXDK is not installed |
+| CMake smoke-project configure | Configures with a marker-layout test XDK; real SDK still unverified |
+| `./oxdk doctor` | Ran against the temporary OXDK checkout; patched LLVM and a real XDK were missing |
 | OXDK ABI test | Not run |
-| Minimal XEX compile/link | Not run |
+| Minimal XEX compile/link | Attempted; OXDK stopped before compilation because patched LLVM is unavailable |
 | XEX boot on Xbox 360 | Not run; no console/development environment available |
 | Graphics, audio, controller, storage, networking and game initialization | Not implemented |
 | World load/save and Live multiplayer/cross-play | Not implemented or tested |

@@ -1,6 +1,6 @@
 # Xbox 360 port progress
 
-Updated: 2026-12-28
+Updated: 2026-12-29
 
 ## Completed
 
@@ -38,15 +38,24 @@ Updated: 2026-12-28
   at DNS resolution for `archive.org`; no fallback mirror was used because
   the task requires legitimate SDK provenance and the mirror risk was not
   acceptable.
-- Added a manual GitHub Actions metadata-only connectivity check. It does not
-  fetch or publish SDK payload bytes; it can establish whether a hosted runner
-  resolves the supplied archive and read its public file metadata.
+- Added a manual GitHub Actions metadata-only connectivity check. It is
+  designed to check archive reachability without fetching or publishing SDK
+  payload bytes, but has not run.
+- Attempted to dispatch the probe from the feature branch; GitHub returned
+  404 because this workflow is not on the repository default branch. It will
+  require landing/merging the workflow before manual dispatch is permitted.
+- The root fork's GitHub Actions API denied workflow-permissions access
+  (403); do not interpret the metadata probe as having run on a hosted runner.
 - Added `scripts/prepare-xbox360-sdk.sh` to extract the hash-pinned 21256.3
   installer outside the repository and normalize the resulting XDK tree. It
-  refuses unknown installer bytes and never adds SDK files to Git.
+  requires a locally supplied installer/archive, refuses unknown installer
+  bytes, and never downloads or adds SDK files to Git.
 - CMake now exposes `xbox360_abitest`, `xbox360_d3dclear`, `xbox360_title`,
   `xbox360_smoke`, and `xbox360_doctor` targets. The targets are configured
   and listed successfully; execution still requires patched LLVM and a real XDK.
+- Exercised SDK preparation using a synthetic ZIP: the expected installer was
+  extracted, then rejected by the SHA-256 guard before any SDK contents were
+  unpacked. An empty cache also exits with a clear message and does not fetch.
 
 ## Blockers and unverified work
 
@@ -70,10 +79,13 @@ Updated: 2026-12-28
 - `docs/xbox360/REFERENCE_RESEARCH.md`
 - `docs/xbox360/BUILDING.md`
 - `docs/xbox360/PROGRESS.md`
+- `.github/workflows/xbox360-sdk-endpoint-check.yml`
 - `cmake/xbox360/CMakeLists.txt`
 - `source/platform/xbox360/smoke/Makefile`
 - `source/platform/xbox360/smoke/main.c`
 - `scripts/build-xbox360.sh`
+- `scripts/build-xbox360.ps1`
+- `scripts/prepare-xbox360-sdk.sh`
 - `docs/architecture.md`
 
 ## Next actions

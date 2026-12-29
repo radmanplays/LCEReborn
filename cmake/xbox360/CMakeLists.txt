@@ -20,10 +20,13 @@ get_filename_component(OXDK_DIR "${OXDK_DIR}" REALPATH)
 get_filename_component(XDK_DIR "${XDK_DIR}" REALPATH)
 get_filename_component(LCE_SOURCE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." REALPATH)
 set(LCE_XBOX360_SMOKE_DIR "${LCE_SOURCE_ROOT}/source/platform/xbox360/smoke")
+set(LCE_XBOX360_SMOKE_BUILD_DIR "${CMAKE_BINARY_DIR}/smoke-source")
 set(LCE_XBOX360_XEX "${CMAKE_BINARY_DIR}/default.xex")
 
 add_custom_target(xbox360_smoke
-  COMMAND "${LCE_MAKE_EXECUTABLE}" -C "${LCE_XBOX360_SMOKE_DIR}"
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory
+          "${LCE_XBOX360_SMOKE_DIR}" "${LCE_XBOX360_SMOKE_BUILD_DIR}"
+  COMMAND "${LCE_MAKE_EXECUTABLE}" -C "${LCE_XBOX360_SMOKE_BUILD_DIR}"
           "OXDK_DIR=${OXDK_DIR}"
           "XDK_DIR=${XDK_DIR}"
           "OXDK_TARGET=xbox360"
@@ -41,6 +44,7 @@ add_custom_target(xbox360_doctor
 
 foreach(LCE_OXDK_SAMPLE IN ITEMS abitest d3dclear title)
   add_custom_target(xbox360_${LCE_OXDK_SAMPLE}
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/samples/${LCE_OXDK_SAMPLE}"
     COMMAND "${CMAKE_COMMAND}" -E env
             "OXDK_DIR=${OXDK_DIR}"
             "XDK_DIR=${XDK_DIR}"

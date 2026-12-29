@@ -3,7 +3,6 @@ set -euo pipefail
 
 cache_root=${LCE_XBOX360_SDK_CACHE:-/tmp/lce-xbox360-sdk}
 xdk_root=${LCE_XBOX360_XDK_DIR:-$cache_root/extracted/XDK}
-archive_url=${XDK_ARCHIVE_URL:-https://archive.org/download/xbox-360-sdk-21256.3_202204/XBOX360%20SDK%2021256.3.zip}
 expected_sha256=efec946c7b4436d53a6c41bb6bcff8373387ec97557e92f0ef672c85eadc4bc7
 
 mkdir -p "$cache_root"
@@ -18,25 +17,35 @@ if [[ -n "${XDK_INSTALLER:-}" ]]; then
 elif [[ -f "$cache_root/XBOX360 SDK 21256.3.exe" ]]; then
   installer="$cache_root/XBOX360 SDK 21256.3.exe"
 else
-  archive="$cache_root/sdk-21256.3.zip"
+  archive=${XDK_ARCHIVE:-$cache_root/sdk-21256.3.zip}
   if [[ ! -f "$archive" ]]; then
-    echo "Downloading the user-supplied 21256.3 SDK archive..." >&2
-    partial="$archive.part"
-    rm -f -- "$partial"
-    curl --fail --location --retry 5 --retry-delay 5 \
-      --connect-timeout 20 --output "$partial" "$archive_url"
-    mv -- "$partial" "$archive"
-  fi
-
-  rm -rf "$cache_root/archive"
-  mkdir -p "$cache_root/archive"
-  unzip -q "$archive" -d "$cache_root/archive"
-  installer=$(find "$cache_root/archive" -type f \
-    -iname 'XBOX360*SDK*21256*3*.exe' -print -quit)
-  if [[ -z "$installer" ]]; then
-    echo "The downloaded archive did not contain the 21256.3 SDK installer." >&2
+    echo "No local XDK installer/archive found. Obtain the SDK under Microsoft's license, then set XDK_INSTALLER or XDK_ARCHIVE." >&2
+    echo "The candidate item supplied for research is https://archive.org/download/xbox-360-sdk-21256.3_202204/XBOX360%20SDK%2021256.3.zip" >&2
     exit 2
   fi
+
+  installer="$cache_root/XBOX360 SDK 21256.3.exe"
+  python3 - "$archive" "$installer" <<'PY'
+import fnmatch
+import shutil
+import sys
+import zipfile
+
+archive, installer = sys.argv[1:]
+with zipfile.ZipFile(archive) as source:
+    candidates = [
+        item for item in source.infolist()
+        if fnmatch.fnmatchcase(item.filename.rsplit("/", 1)[-1].lower(),
+                               "xbox360*sdk*21256*3*.exe")
+    ]
+    if len(candidates) != 1:
+        raise SystemExit("ZIP must contain exactly one Xbox 360 SDK 21256.3 installer")
+    item = candidates[0]
+    if item.file_size > 2_000_000_000:
+        raise SystemExit("SDK installer exceeds the 2 GB extraction limit")
+    with source.open(item) as src, open(installer, "wb") as dst:
+        shutil.copyfileobj(src, dst)
+PY
 fi
 
 actual_sha256=$(sha256sum "$installer" | awk '{print $1}')
