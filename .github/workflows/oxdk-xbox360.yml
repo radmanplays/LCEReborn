@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/xdk
-          key: xdk-${{ runner.os }}-${{ inputs.sdk_version || '21256.3' }}
+          key: xdk-${{ runner.os }}-${{ inputs.sdk_version || '21256.3' }}-extractor-v2
 
       - name: Download and extract Xbox 360 SDK
         if: steps.xdk-cache.outputs.cache-hit != 'true'
@@ -74,44 +74,47 @@ jobs:
             --output "$XDK_CACHE_DIR/archive/xbox360-sdk.zip"
           unzip -q "$XDK_CACHE_DIR/archive/xbox360-sdk.zip" -d "$XDK_CACHE_DIR/archive/unpacked"
 
-          python3 - "$XDK_CACHE_DIR/archive/unpacked" "$XDK_CACHE_DIR/cabs" <<'PY'
-          import pathlib
-          import sys
+          # XDK installers are PE self-extractors with CABs appended after the PE image.
+          # Do not scan the whole binary for MSCF: compressed payloads can contain false signatures.
+          extractor="$XDK_CACHE_DIR/archive/xdk_extract.py"
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://raw.githubusercontent.com/GoobyCorp/Xbox-360-Crypto/ad62bee90e0342cbfe482a4dddf60f9a0f456660/xdk_extract.py" \
+            --output "$extractor"
 
-          source = pathlib.Path(sys.argv[1])
-          destination = pathlib.Path(sys.argv[2])
-          destination.mkdir(parents=True, exist_ok=True)
-          found = 0
+          mapfile -d '' installers < <(find "$XDK_CACHE_DIR/archive/unpacked" -type f -iname '*.exe' -print0)
+          if (("${#installers[@]}" == 0)); then
+            echo "The SDK ZIP contains no Windows installer executable." >&2
+            find "$XDK_CACHE_DIR/archive/unpacked" -maxdepth 3 -type f -printf '%p (%s bytes)\\n' | head -80
+            exit 1
+          fi
 
-          for path in source.rglob("*"):
-              if not path.is_file():
-                  continue
-              data = path.read_bytes()
-              offset = 0
-              while True:
-                  offset = data.find(b"MSCF", offset)
-                  if offset < 0:
-                      break
-                  if offset + 36 > len(data):
-                      break
-                  cabinet_size = int.from_bytes(data[offset + 8:offset + 12], "little")
-                  if cabinet_size < 36 or offset + cabinet_size > len(data):
-                      offset += 4
-                      continue
-                  target = destination / f"cabinet-{found:02d}.cab"
-                  target.write_bytes(data[offset:offset + cabinet_size])
-                  found += 1
-                  offset += cabinet_size
+          extracted=0
+          attempt=0
+          for installer in "${installers[@]}"; do
+            attempt_dir="$XDK_CACHE_DIR/cabs/attempt-$attempt"
+            mkdir -p "$attempt_dir"
+            echo "Trying XDK self-extractor: $installer"
+            if python3 "$extractor" "$installer" "$attempt_dir" --prefix cabinet; then
+              candidates=("$attempt_dir"/*.cab)
+              if (("${#candidates[@]}" > 0)); then
+                cp "${candidates[@]}" "$XDK_CACHE_DIR/cabs/"
+                extracted=1
+                break
+              fi
+            fi
+            attempt=$((attempt + 1))
+          done
 
-          if found == 0:
-              raise SystemExit("No embedded Microsoft Cabinet (MSCF) files found in the SDK archive.")
-          print(f"Extracted {found} cabinet file(s) from the SDK installer.")
-          PY
+          if (( extracted == 0 )); then
+            echo "Could not extract appended CABs from any installer executable." >&2
+            exit 1
+          fi
 
           shopt -s nullglob
-          cabinets=("$XDK_CACHE_DIR"/cabs/*.cab)
-          if (("${#cabinets[@]}" == 0)); then
-            echo "No cabinet files were extracted." >&2
+          cabinets=("$XDK_CACHE_DIR"/cabs/cabinet_*.cab)
+          if (("${#cabinets[@]}" != 16)); then
+            echo "Expected 16 XDK CABs per OXDK's extraction notes; found ${#cabinets[@]}." >&2
+            ls -lah "$XDK_CACHE_DIR/cabs"
             exit 1
           fi
           for cabinet in "${cabinets[@]}"; do
