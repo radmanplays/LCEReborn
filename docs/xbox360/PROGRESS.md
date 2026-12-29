@@ -34,6 +34,10 @@ Updated: 2026-12-28
   so the 21256.3 archive was not downloaded or inspected. Independent public
   build notes corroborate the 21256.3/Jul12 layout but remain untested with
   OXDK.
+- A final automated acquisition attempt using the supplied archive URL failed
+  at DNS resolution for `archive.org`; no fallback mirror was used because
+  the task requires legitimate SDK provenance and the mirror risk was not
+  acceptable.
 - Added `scripts/prepare-xbox360-sdk.sh` to extract the hash-pinned 21256.3
   installer outside the repository and normalize the resulting XDK tree. It
   refuses unknown installer bytes and never adds SDK files to Git.
