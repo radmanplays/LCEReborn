@@ -73,18 +73,6 @@ These tests cover controller normalization and connect/disconnect transitions,
 subsystem ordering/rollback and invalid configuration. They do not compile
 against OXDK or validate native Xbox 360 APIs.
 
-## Optional GitHub Actions smoke build
-
-`.github/workflows/oxdk-xbox360.yml` runs for Xbox 360 source changes on the
-feature branch or can be manually dispatched, using a self-hosted Linux runner
-labeled `xbox360`. Configure repository variables `XDK_DIR` and `OXDK_LLVM` to
-point to a locally provisioned, appropriately licensed SDK and Xenon-patched
-LLVM build on that runner. The
-workflow does not download, cache, or publish SDK/compiler files; it checks out
-a pinned OXDK revision and uploads only the generated smoke-test XEX files.
-This tests the smoke title and OXDK ABI sample, not the LCEReborn game port or
-console behavior.
-
 The generated `build/xbox360/default.xex` is a minimal boot/runtime smoke
 test. It logs a line through the XDK debug channel and returns to firmware; it
 does not initialize graphics, audio, storage, controller input or networking.
