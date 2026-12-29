@@ -43,15 +43,21 @@ add_custom_target(xbox360_doctor
   VERBATIM)
 
 foreach(LCE_OXDK_SAMPLE IN ITEMS abitest d3dclear title)
+  set(LCE_OXDK_SAMPLE_DIR "${CMAKE_BINARY_DIR}/sample-source/${LCE_OXDK_SAMPLE}")
+  if(LCE_OXDK_SAMPLE STREQUAL "d3dclear")
+    set(LCE_OXDK_SAMPLE_ABI 0)
+  else()
+    set(LCE_OXDK_SAMPLE_ABI 1)
+  endif()
   add_custom_target(xbox360_${LCE_OXDK_SAMPLE}
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/samples/${LCE_OXDK_SAMPLE}"
-    COMMAND "${CMAKE_COMMAND}" -E env
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+            "${OXDK_DIR}/xbox360/samples/${LCE_OXDK_SAMPLE}" "${LCE_OXDK_SAMPLE_DIR}"
+    COMMAND "${LCE_MAKE_EXECUTABLE}" -C "${LCE_OXDK_SAMPLE_DIR}"
             "OXDK_DIR=${OXDK_DIR}"
             "XDK_DIR=${XDK_DIR}"
             "OXDK_TARGET=xbox360"
-            "XENON_ABI=1"
+            "XENON_ABI=${LCE_OXDK_SAMPLE_ABI}"
             "OUTPUT_DIR=${CMAKE_BINARY_DIR}/samples/${LCE_OXDK_SAMPLE}"
-            "${LCE_MAKE_EXECUTABLE}" -C "${OXDK_DIR}/xbox360/samples/${LCE_OXDK_SAMPLE}"
     BYPRODUCTS "${CMAKE_BINARY_DIR}/samples/${LCE_OXDK_SAMPLE}/default.xex"
     COMMENT "Building OXDK Xbox 360 ${LCE_OXDK_SAMPLE} sample"
     VERBATIM)
