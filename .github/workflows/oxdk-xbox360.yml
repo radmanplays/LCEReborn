@@ -152,6 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           export XDK_DIR="$XDK_CACHE_DIR/installed"
+          export OXDK_XBOX360_XDK="$XDK_DIR"
           export OXDK_LLVM
           cd "$OXDK_DIR"
           . scripts/oxdk-env.sh xbox360
@@ -171,6 +172,7 @@ jobs:
         run: |
           set -euo pipefail
           export XDK_DIR="$XDK_CACHE_DIR/installed"
+          export OXDK_XBOX360_XDK="$XDK_DIR"
           export OXDK_LLVM
           cd "$OXDK_DIR"
           . scripts/oxdk-env.sh xbox360
