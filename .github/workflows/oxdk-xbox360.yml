@@ -153,7 +153,7 @@ jobs:
 
       - name: Build patched Xenon LLVM toolchain
         id: llvm-build
-        if: steps.llvm-cache.outputs.cache-hit != 'true'
+        if: ${{ hashFiles('.cache/oxdk-llvm/build/bin/clang', '.cache/oxdk-llvm/build/bin/ld.lld') == '' }}
         run: |
           "$OXDK_DIR/scripts/build-llvm.sh" "${{ github.workspace }}/.cache/oxdk-llvm"
           test -x "$OXDK_LLVM/bin/clang"
