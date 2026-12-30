@@ -206,10 +206,37 @@ jobs:
           cmake --build build/xbox360 --target xbox360_smoke --parallel 2
           test -s build/xbox360/default.xex
 
+      - name: Validate XEX2 and report build stats
+        shell: bash
+        run: |
+          set -euo pipefail
+          xex=build/xbox360/default.xex
+          report=build/xbox360/xex-report.txt
+          {
+            printf 'File size: %s bytes\n' "$(stat -c '%s' "$xex")"
+            printf 'SHA-256: %s\n\n' "$(sha256sum "$xex" | cut -d ' ' -f 1)"
+            echo 'OXDK loader validation:'
+            python3 "$OXDK_DIR/xbox360/tools/xexutil/xexcheck.py" "$xex"
+            echo
+            echo 'XEX2 metadata:'
+            python3 "$OXDK_DIR/xbox360/tools/xexutil/xexdump.py" "$xex"
+          } | tee "$report"
+          {
+            echo '## Xbox 360 XEX2 validation and stats'
+            echo
+            echo 'The OXDK structural loader checks passed. This does not execute the title in an emulator or on hardware.'
+            echo
+            echo '```text'
+            cat "$report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload XEX2 artifacts
         uses: actions/upload-artifact@v4
         with:
           name: lcereborn-xbox360-xex
-          path: build/xbox360/default.xex
+          path: |
+            build/xbox360/default.xex
+            build/xbox360/xex-report.txt
           if-no-files-found: error
           retention-days: 14

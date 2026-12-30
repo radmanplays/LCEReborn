@@ -78,6 +78,12 @@ test. It logs a line through the XDK debug channel and returns to firmware; it
 does not initialize graphics, audio, storage, controller input or networking.
 The title ID is unset, and it must not be treated as a save-capable game.
 
+The Xbox 360 GitHub Actions workflow runs OXDK's XEX loader checks after
+linking, then reports the file size, SHA-256, and parsed XEX2 metadata in the
+run summary and uploaded `xex-report.txt` artifact. These checks validate the
+container and known loader constraints; they do not boot the XEX in an emulator
+or on a console.
+
 The standalone CMake project intentionally does not configure or alter the
 top-level PC build. Do not use `-DLCE_PLATFORM_PC` or substitute Wii U source
 files to make this smoke target into a game build. The next build milestones
@@ -88,10 +94,11 @@ explicit Xbox game source set and platform backends.
 
 | Test | Status |
 | --- | --- |
-| CMake smoke-project configure | Configures with a marker-layout test XDK; real SDK still unverified |
-| `./oxdk doctor` | Ran against the temporary OXDK checkout; patched LLVM and a real XDK were missing |
-| OXDK ABI test | Not run |
-| Minimal XEX compile/link | Attempted; OXDK stopped before compilation because patched LLVM is unavailable |
+| CMake smoke-project configure | Passed in GitHub Actions with the extracted Xbox 360 SDK |
+| `./oxdk doctor` | Passed in GitHub Actions with the patched LLVM toolchain and SDK |
+| OXDK ABI test | Not run; the workflow builds the repository's own smoke title |
+| Minimal XEX compile/link | Passed in GitHub Actions; generated `default.xex` |
+| XEX loader checks and stats report | Added to GitHub Actions; pending its first run |
 | XEX boot on Xbox 360 | Not run; no console/development environment available |
 | Graphics, audio, controller, storage, networking and game initialization | Not implemented |
 | World load/save and Live multiplayer/cross-play | Not implemented or tested |
