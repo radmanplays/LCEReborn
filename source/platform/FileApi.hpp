@@ -5,6 +5,8 @@
 
 #if LCE_PLATFORM_WIIU
 #include "platform/wiiu/WiiU_FileCache.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include "platform/xbox360/FileApi.hpp"
 #elif LCE_PLATFORM_PC
 #include "platform/pc/FileApi.hpp"
 #endif

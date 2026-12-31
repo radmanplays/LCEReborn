@@ -5,6 +5,8 @@
 
 #if LCE_PLATFORM_WIIU
 #include "platform/wiiu/C4JEventArrayImpl.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include "platform/xbox360/C4JEventArrayImpl.hpp"
 #elif LCE_PLATFORM_PC
 #include "platform/pc/C4JEventArrayImpl.hpp"
 #endif

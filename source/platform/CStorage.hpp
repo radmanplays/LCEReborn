@@ -5,6 +5,8 @@
 
 #if LCE_PLATFORM_WIIU
 #include "platform/wiiu/CStorage.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include "platform/xbox360/CStorage.hpp"
 #elif LCE_PLATFORM_PC
 #include "platform/pc/CStorage.hpp"
 #endif

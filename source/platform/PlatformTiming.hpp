@@ -5,6 +5,8 @@
 
 #if LCE_PLATFORM_WIIU
 #include "platform/wiiu/PlatformTiming.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include "platform/xbox360/PlatformTiming.hpp"
 #elif LCE_PLATFORM_PC
 #include "platform/pc/PlatformTiming.hpp"
 #endif

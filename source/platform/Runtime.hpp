@@ -5,6 +5,8 @@
 
 #if LCE_PLATFORM_WIIU
 #include "platform/wiiu/WiiU_Runtime.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include "platform/xbox360/Runtime.hpp"
 #elif LCE_PLATFORM_PC
 #include "platform/pc/Runtime.hpp"
 #endif

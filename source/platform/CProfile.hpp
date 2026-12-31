@@ -5,6 +5,8 @@
 
 #if LCE_PLATFORM_WIIU
 #include "platform/wiiu/CProfile.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include "platform/xbox360/CProfile.hpp"
 #elif LCE_PLATFORM_PC
 #include "platform/pc/CProfile.hpp"
 #endif

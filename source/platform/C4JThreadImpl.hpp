@@ -5,6 +5,8 @@
 
 #if LCE_PLATFORM_WIIU
 #include "platform/wiiu/C4JThreadImpl.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include "platform/xbox360/C4JThreadImpl.hpp"
 #elif LCE_PLATFORM_PC
 #include "platform/pc/C4JThreadImpl.hpp"
 #endif

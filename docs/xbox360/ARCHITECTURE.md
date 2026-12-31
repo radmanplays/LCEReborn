@@ -42,7 +42,7 @@ claim that every transitive use has been eliminated from the game core.
 
 | Area | Current selection / direct dependency | Xbox replacement required |
 | --- | --- | --- |
-| Platform selection | `source/platform/Platform.hpp` recognizes only PC and Wii U; `CInput.hpp`, `CStorage.hpp`, `FileApi.hpp`, `FileSystem.hpp`, `Runtime.hpp`, `CProfile.hpp`, `C4JThreadImpl.hpp`, and `C4JEventArrayImpl.hpp` conditionally include PC/Wii U concrete headers | Add explicit Xbox platform selection and concrete classes; audit shared headers that expose Wii U-only types such as `nn::fp::GameMode` |
+| Platform selection | `source/platform/Platform.hpp` now recognizes `LCE_PLATFORM_XBOX360`; the shared wrappers route to `source/platform/xbox360/*`, but those concrete headers and classes do not exist yet. PC/Wii U branches are unchanged. | Implement the missing Xbox concrete classes; audit shared headers that expose Wii U-only types such as `nn::fp::GameMode` |
 | Entry and app lifecycle | `source/platform/pc/Main.cpp`; `source/platform/wiiu/Main.cpp`; Wii U Cafe callbacks and `CConsoleMinecraftApp` | XDK CRT/title entry, initialization ordering, fatal-error presentation and orderly shutdown |
 | Graphics | PC OpenGL (`source/platform/pc/Renderer.*`, `GlApi.*`, `RenderShaders.*`); Wii U GX2 (`source/platform/wiiu/Renderer.*`, prepared Cafe shaders) | New XDK D3D9/Xenos device, GPU resources, render states and Xbox-native shaders; neither existing shader bytecode is portable |
 | Audio | `source/platform/pc/audio/` relies on SDL3, Opus and RNNoise plus game/vendor decoders; Wii U excludes several game sound-engine units | Native audio output/mixer and asset decoder support, or proven portable decoder builds with an XDK-compatible output path |
@@ -109,6 +109,8 @@ XDK controller APIs, XContent/profile storage, threading, TLS/network sockets,
 and their exact OXDK/XDK coverage remain unverified until the legal SDK and
 hardware/emulator test environment are available.
 
-The standalone build added in this branch deliberately builds only a minimal
-XEX smoke test. It does not add Xbox 360 to `Platform.hpp`, select a fake
-backend, or claim game functionality.
+The standalone build has a minimal XEX smoke target and a separate
+`xbox360_game` target. Platform selection now has an Xbox branch, but the
+concrete Xbox platform headers and classes are still missing. The game target's
+preflight reports those gaps and active PC/Wii U includes instead of selecting
+a fake backend or silently dropping game code.

@@ -13,7 +13,7 @@
 struct FSDirEntry : FSDirectoryEntry
 {
 };
-#elif LCE_PLATFORM_PC
+#elif LCE_PLATFORM_PC || LCE_PLATFORM_XBOX360
 struct FSDirEntry
 {
     char name[256];
@@ -28,7 +28,7 @@ struct SAVE_INFO
     wchar_t title[128];
 #if LCE_PLATFORM_WIIU
     FSTime modifiedTime;
-#elif LCE_PLATFORM_PC
+#elif LCE_PLATFORM_PC || LCE_PLATFORM_XBOX360
     long long modifiedTime;
 #endif
     unsigned char* thumbnail;
@@ -234,7 +234,7 @@ public:
     virtual int GetInstalledDLC(int, InstalledDLCCallback, void*) = 0;
 #if LCE_PLATFORM_WIIU
     virtual int GetDLC(unsigned int) = 0;
-#elif LCE_PLATFORM_PC
+#elif LCE_PLATFORM_PC || LCE_PLATFORM_XBOX360
     virtual intptr_t GetDLC(unsigned int) = 0;
 #endif
     virtual int MountInstalledDLC(int, unsigned int, DLCMountCallback, void*, const char*) = 0;

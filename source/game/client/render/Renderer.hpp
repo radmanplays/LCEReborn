@@ -5,6 +5,8 @@
 
 #if LCE_PLATFORM_WIIU
 #include "platform/wiiu/Renderer.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include "platform/xbox360/Renderer.hpp"
 #elif LCE_PLATFORM_PC
 #include "platform/pc/Renderer.hpp"
 #endif

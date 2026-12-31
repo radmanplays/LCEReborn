@@ -1,117 +1,94 @@
 # Xbox 360 port progress
 
-Updated: 2026-12-29
+Updated: 2026-12-31
 
-## Completed
+## Completed before this pass
 
-- Inspected the clean worktree, fork remote (`origin`), and existing branch;
-  created `feature/xbox360-oxdk-port`. No separate upstream remote is configured.
-- Mapped the existing CMake targets, PC/Wii U platform contracts, game
-  lifecycle, render/audio/input/storage/threading/networking, launcher and
-  Live components. See [ARCHITECTURE.md](ARCHITECTURE.md).
-- Reviewed current OXDK README, Xbox 360 guide, make configuration, LLVM ABI
-  patches/notes, diagnostics and samples. See [OXDK.md](OXDK.md).
-- Investigated the three requested platform references and recorded the
-  licensing/provenance restrictions; no external game code was reused. See
-  [REFERENCE_RESEARCH.md](REFERENCE_RESEARCH.md).
-- Recorded the 2.0.21119 and 2.0.21256.3 evidence and explicitly left both
-  compatibility results unverified. See [XDK_COMPATIBILITY.md](XDK_COMPATIBILITY.md).
-- Added an isolated CMake-to-OXDK minimal title smoke target and build guide.
-  It does not select or claim to implement an Xbox game backend.
-- The smoke C source passes host `cc -std=c11 -Wall -Wextra -Werror
-  -fsyntax-only`; the build script passes `sh -n`, and the documented source
-  paths exist. These checks do not test OXDK, XEX generation or Xbox behavior.
-- CMake 3.28.3 and Ninja 1.11.1 were installed for validation. A current
-  OXDK checkout was cloned outside the worktree and `./oxdk doctor` confirmed
-  that the host is Linux/x86_64 and reported only missing patched LLVM and
-  XDK components. The standalone CMake project and build script both reject
-  a missing XDK with the expected clear diagnostic.
-- With a marker-only fake XDK layout, the standalone CMake project configured
-  successfully and the `xbox360_doctor` target reached OXDK discovery. The
-  smoke build reached OXDK and stopped at missing patched LLVM; no SDK or
-  compiler binary was copied or committed.
-- The supplied archive.org hostname remained unresolvable in this environment,
-  so the 21256.3 archive was not downloaded or inspected. Independent public
-  build notes corroborate the 21256.3/Jul12 layout but remain untested with
-  OXDK.
-- A final automated acquisition attempt using the supplied archive URL failed
-  at DNS resolution for `archive.org`; no fallback mirror was used because
-  the task requires legitimate SDK provenance and the mirror risk was not
-  acceptable.
-- Added `scripts/prepare-xbox360-sdk.sh` to extract the hash-pinned 21256.3
-  installer outside the repository and normalize the resulting XDK tree. It
-  requires a locally supplied installer/archive, refuses unknown installer
-  bytes, and never downloads or adds SDK files to Git.
-- CMake now exposes `xbox360_abitest`, `xbox360_d3dclear`, `xbox360_title`,
-  `xbox360_smoke`, and `xbox360_doctor` targets. The targets are configured
-  and listed successfully; execution still requires patched LLVM and a real XDK.
-- Exercised SDK preparation using a synthetic ZIP: the expected installer was
-  extracted, then rejected by the SHA-256 guard before any SDK contents were
-  unpacked. An empty cache also exits with a clear message and does not fetch.
-- Audited the OXDK sample integration against the checked-out OXDK Makefiles.
-  Sample sources are copied into the build tree (their compile rules emit
-  object files in the working directory), OXDK/XDK/output/ABI settings are
-  passed as make command-line variables, and only the assembly-shim
-  `d3dclear` sample uses SysV ABI. The smoke title explicitly selects Xenon ABI.
-- Added host-buildable controller normalization and platform subsystem
-  lifecycle/rollback code plus preliminary graphics, audio, input, filesystem,
-  storage, memory, threading, networking and clock service contracts.
-- Added SDK-independent tests for controller deadzone/scaling, button and
-  trigger mapping, connection transitions, subsystem initialization order,
-  failure rollback and invalid configuration. `python3
-  tools/tests/run_xbox360_portable_tests.py` passes with the host compiler.
-- Removed the unused SDK endpoint-check GitHub Actions workflow; SDK acquisition
-  remains local-only and no CI workflow is used as a proxy.
+- Created `feature/xbox360-oxdk-port` on the fork and mapped the existing
+  PC/Wii U platform contracts, game lifecycle and Live components.
+- Reviewed OXDK, its Xenon ABI patches, Makefile and samples; recorded that no
+  SDK version is confirmed compatible.
+- Recorded the reference-project provenance and licensing restrictions; no
+  external game code was reused.
+- Added the isolated OXDK/CMake smoke target, SDK-independent controller and
+  lifecycle code, portable tests and build scripts.
+- `python3 tools/tests/run_xbox360_portable_tests.py` passed on the host.
+  The smoke source passed host C syntax checking. No XEX was built or run.
+
+## This pass (Stage 1 audit and security repair)
+
+- Audited the branch against the prepared OXDK Makefile and the actual engine
+  source tree. See [IMPLEMENTATION_AUDIT.md](IMPLEMENTATION_AUDIT.md).
+- Confirmed the earlier progress claim that SDK acquisition was local-only was
+  false: `.github/workflows/oxdk-xbox360.yml` still downloaded an external SDK
+  archive and an unpinned extraction script. Removed the workflow.
+- Removed installer extraction from `scripts/prepare-xbox360-sdk.sh`. The
+  script no longer contains a hash, hardcoded offsets, archive URL or download
+  path. It validates a developer-supplied, already-extracted XDK only.
+- Updated `scripts/build-xbox360.sh` to require a local `XDK_DIR`; it no longer
+  selects an archive or installer path.
+- Updated build and compatibility docs to match the code. Recorded the homebrew
+  boundary: no Xbox Live or Microsoft online service dependencies in the port.
+- Audited existing engine references: `PIXNamedEvents.cpp` has local no-op
+  stubs for legacy PIX/XUser/XPARTY symbols. They must stay offline stubs or be
+  replaced with local profile behavior. No port file calls an Xbox Live API or
+  a Microsoft service endpoint.
+
+## Stage 2 (explicit game build foundation)
+
+- Added `LCE_PLATFORM_XBOX360` selection and Xbox branches in the shared
+  platform wrappers (`CInput`, `CStorage`, `CProfile`, `FileApi`,
+  `FileSystem`, `Runtime`, threading/event, timing, TLS storage and renderer).
+  The concrete Xbox classes do not exist yet, so the preflight reports them.
+- Added `tools/xbox360/game_build.py`: it computes the explicit 2,866-unit
+  source plan (2,845 game, 12 vendor, 8 net, 1 existing platform unit),
+  checks active includes against the Xbox macro set, checks required platform
+  modules and staged third-party directories, and can stage symlinks for OXDK.
+- Added a separate `xbox360_game` CMake/Make target and `xbox360_game_plan`.
+  Smoke and OXDK sample targets stay independent. The game target fails before
+  OXDK when preflight finds unresolved dependencies.
+- Changed the smoke Makefile library name to `libcMT`, matching OXDK's sample
+  Makefiles. This is not a build result; the smoke XEX still has not been built.
+
+## Verification in this environment
+
+- `python3 tools/tests/run_xbox360_portable_tests.py` passes after the
+  platform-wrapper changes.
+- Host syntax checks and shell syntax checks pass for the changed smoke and
+  script files.
+- `python3 tools/xbox360/game_build.py list` writes the 2,866-entry plan.
+- CMake 4.5.2 configured the standalone project with a local OXDK checkout
+  and a marker-only fake XDK. `xbox360_game_plan` passed; `xbox360_game`
+  stopped at preflight with 27 expected blockers (13 missing platform modules,
+  7 missing third-party directories, 7 active PC/Wii U includes). No compile
+  or link was attempted.
+- Missing-XDK configure failed with the intended clear diagnostic.
+- No real game compile, XEX link, XEX2 inspection, emulator run or console run
+  was possible: OXDK, patched Xenon LLVM, an extracted XDK and hardware are
+  absent.
 
 ## Blockers and unverified work
 
-- OXDK is available only in `/tmp` for this environment and is not vendored;
-  Xenon-patched LLVM and a legal XDK are still unavailable. The smoke XEX
-  cannot be built here.
-- No Xbox 360 hardware/devkit or supported execution environment is available;
-  boot, ABI, graphics and performance are untested.
-- No SDK version is confirmed compatible with OXDK.
-- The new lifecycle coordinator and service contracts have no native XDK
-  adapters and are not wired into the game. The Xbox renderer/shaders, audio,
-  input polling, storage/profile, filesystem, threads, memory, timing, sockets,
-  TLS and Live services remain unimplemented. Existing PC/Wii U paths remain
-  unchanged.
-- No Xbox-to-PC/Wii U Live session or multiplayer protocol compatibility has
-  been demonstrated.
-
-## Changed files
-
-- `docs/xbox360/ARCHITECTURE.md`
-- `docs/xbox360/OXDK.md`
-- `docs/xbox360/XDK_COMPATIBILITY.md`
-- `docs/xbox360/REFERENCE_RESEARCH.md`
-- `docs/xbox360/BUILDING.md`
-- `docs/xbox360/PROGRESS.md`
-- `cmake/xbox360/CMakeLists.txt`
-- `source/platform/xbox360/smoke/Makefile`
-- `source/platform/xbox360/smoke/main.c`
-- `source/platform/xbox360/Xbox360Platform.cpp`
-- `source/platform/xbox360/Xbox360Platform.hpp`
-- `source/platform/xbox360/Xbox360Services.hpp`
-- `tools/tests/xbox360_portable_test.cpp`
-- `tools/tests/run_xbox360_portable_tests.py`
-- `scripts/build-xbox360.sh`
-- `scripts/build-xbox360.ps1`
-- `scripts/prepare-xbox360-sdk.sh`
-- `docs/architecture.md`
+- No Xbox platform implementation exists yet: entry point, D3D9 renderer,
+  shaders, audio, XInput polling, storage/profiles, filesystem, threads,
+  memory/timing, sockets and TLS/Live adapters all remain unimplemented.
+- The engine still selects PC or Wii U concrete classes in shared headers and
+  contains unguarded PC/Wii U/switch includes. About 167 standard threading
+  call sites, exception usage and Xenon ABI/bitfield boundaries need an audit.
+- No SDK version is confirmed compatible with OXDK. No smoke XEX or real game
+  XEX was built in this environment.
+- No Xbox-to-PC/Wii U Live or multiplayer session has been tested. Cross-play
+  and Live features remain unimplemented on Xbox 360.
 
 ## Next actions
 
-1. Integrate host-tested service contracts with existing interfaces only after
-   mapping each contract to actual engine call sites; define unsupported
-   features/errors explicitly.
-2. With a legally supplied SDK and OXDK tree, run `oxdk doctor`, OXDK's ABI
-   and D3D9 samples, then build this repository's smoke XEX. Update the SDK
-   matrix only with recorded results.
-3. Verify XDK title ID/storage behavior and native input/audio/network APIs.
-4. Add platform selection and OS shims, then build an explicit Xbox game-core
-   target without changing PC/Wii U targets. Implement the renderer from the
-   shared `C4JRender` contract before advancing world, Live or cross-play work.
+1. Add concrete Xbox 360 platform headers/implementations for `C4JThread`,
+   events, filesystem and clock, then compile a small game-core subset with
+   OXDK once a legal local SDK and patched LLVM are available.
+2. Implement the native entry point and D3D9 clear/triangle path behind
+   `C4JRender`; validate with OXDK's `abitest` and `d3dclear` samples.
+3. Continue the dependency audit report to remove or adapt the remaining
+   unguarded platform includes before enabling full game compilation.
 
-No console behavior, valid XEX output, completed port feature, or multiplayer
+No console behavior, valid XEX output, completed port feature or multiplayer
 compatibility is claimed.
