@@ -79,6 +79,10 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tools/xbox360/prepare_xdk_aliases.py" "$sdk"
           test -f "$sdk/include/xbox/PPCIntrinsics.h"
           test -f "$sdk/include/xbox/VectorIntrinsics.h"
+          if [ -f "$sdk/lib/xbox/libcmt.lib" ]; then
+            test -e "$sdk/lib/xbox/libcMT.lib" || ln -s libcmt.lib "$sdk/lib/xbox/libcMT.lib"
+          fi
+          test -f "$sdk/lib/xbox/libcMT.lib"
 
       - name: Restore patched LLVM compiler cache
         id: llvm-cache
