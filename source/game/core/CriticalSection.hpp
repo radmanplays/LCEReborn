@@ -10,6 +10,14 @@ typedef OSFastMutex C4JCriticalSection;
 #elif LCE_PLATFORM_XBOX360
 #include <xtl.h>
 
+// The XDK maps these Win32 names to Rtl* macros. Use the engine helpers here.
+#undef InitializeCriticalSection
+#undef InitializeCriticalSectionAndSpinCount
+#undef EnterCriticalSection
+#undef TryEnterCriticalSection
+#undef LeaveCriticalSection
+#undef DeleteCriticalSection
+
 struct C4JCriticalSection
 {
     CRITICAL_SECTION section;

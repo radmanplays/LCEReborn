@@ -173,6 +173,36 @@ inline void DeleteCriticalSection(CRITICAL_SECTION*)
 {
 }
 
+inline void RtlInitializeCriticalSection(CRITICAL_SECTION* criticalSection)
+{
+    InitializeCriticalSection(criticalSection);
+}
+
+inline void RtlInitializeCriticalSectionAndSpinCount(CRITICAL_SECTION* criticalSection, DWORD spinCount)
+{
+    InitializeCriticalSectionAndSpinCount(criticalSection, spinCount);
+}
+
+inline void RtlEnterCriticalSection(CRITICAL_SECTION* criticalSection)
+{
+    EnterCriticalSection(criticalSection);
+}
+
+inline int RtlTryEnterCriticalSection(CRITICAL_SECTION* criticalSection)
+{
+    return TryEnterCriticalSection(criticalSection);
+}
+
+inline void RtlLeaveCriticalSection(CRITICAL_SECTION* criticalSection)
+{
+    LeaveCriticalSection(criticalSection);
+}
+
+inline void RtlDeleteCriticalSection(CRITICAL_SECTION* criticalSection)
+{
+    DeleteCriticalSection(criticalSection);
+}
+
 namespace fake_xtl
 {
 struct FakeFile : FakeHandle
