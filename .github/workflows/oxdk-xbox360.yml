@@ -96,10 +96,12 @@ jobs:
           test -x "$OXDK_LLVM/bin/clang"
           test -x "$OXDK_LLVM/bin/ld.lld"
 
-      - name: Build LLVM objdump required by OXDK linker
+      - name: Build LLVM tools required by OXDK
         run: |
-          ninja -C "$OXDK_LLVM" llvm-objdump
-          test -x "$OXDK_LLVM/bin/llvm-objdump"
+          ninja -C "$OXDK_LLVM" llvm-objdump llvm-objcopy llvm-ar llvm-nm
+          for tool in llvm-objdump llvm-objcopy llvm-ar llvm-nm; do
+            test -x "$OXDK_LLVM/bin/$tool"
+          done
 
       - name: Verify OXDK and SDK
         shell: bash
@@ -121,6 +123,7 @@ jobs:
           export XDK_DIR="$XDK_CACHE_DIR/installed"
           export OXDK_XBOX360_XDK="$XDK_DIR"
           export OXDK_LLVM
+          export PATH="$OXDK_LLVM/bin:$PATH"
           build_dir="$GITHUB_WORKSPACE/build/xbox360-modules"
           mkdir -p "$build_dir"
           if ! make -k -C "$GITHUB_WORKSPACE/source/platform/xbox360/modules_test" \
@@ -145,6 +148,7 @@ jobs:
           export XDK_DIR="$XDK_CACHE_DIR/installed"
           export OXDK_XBOX360_XDK="$XDK_DIR"
           export OXDK_LLVM
+          export PATH="$OXDK_LLVM/bin:$PATH"
           cmake -S cmake/xbox360 -B build/xbox360 -G Ninja \
             -DOXDK_DIR="$OXDK_DIR" \
             -DXDK_DIR="$XDK_DIR"
