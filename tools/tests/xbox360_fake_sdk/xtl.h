@@ -526,6 +526,18 @@ inline BOOL CreateDirectoryA(const char* path, void*)
     return FALSE;
 }
 
+inline long InterlockedCompareExchangeRelease(volatile long* destination, long exchange, long comparand)
+{
+    __atomic_compare_exchange_n(destination, &comparand, exchange, false, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+    return comparand;
+}
+
+inline long long InterlockedCompareExchangeRelease64(volatile long long* destination, long long exchange, long long comparand)
+{
+    __atomic_compare_exchange_n(destination, &comparand, exchange, false, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+    return comparand;
+}
+
 inline DWORD GetLastError()
 {
     return fake_xtl::LastError();
