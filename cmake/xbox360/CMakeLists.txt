@@ -41,6 +41,16 @@ add_custom_target(xbox360_smoke
   COMMENT "Building the minimal Xbox 360 XEX2 smoke title with OXDK"
   VERBATIM)
 
+add_custom_target(xbox360_modules
+  COMMAND "${CMAKE_COMMAND}" -E env "OXDK_LLVM=$ENV{OXDK_LLVM}"
+          "${LCE_MAKE_EXECUTABLE}" -C "${LCE_SOURCE_ROOT}/source/platform/xbox360/modules_test"
+          "OXDK_DIR=${OXDK_DIR}"
+          "XDK_DIR=${XDK_DIR}"
+          "OUTPUT_DIR=${CMAKE_BINARY_DIR}/modules"
+  BYPRODUCTS "${CMAKE_BINARY_DIR}/modules/default.xex"
+  COMMENT "Compiling and linking the concrete Xbox 360 platform modules with OXDK"
+  VERBATIM)
+
 add_custom_target(xbox360_doctor
   COMMAND "${CMAKE_COMMAND}" -E env "XDK_DIR=${XDK_DIR}" "${OXDK_DIR}/oxdk" doctor
   WORKING_DIRECTORY "${OXDK_DIR}"

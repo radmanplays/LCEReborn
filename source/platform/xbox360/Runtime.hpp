@@ -6,5 +6,6 @@
 #include <xtl.h>
 
 unsigned int GetLastFileErrorCodeForViewer();
+void SetThreadName(unsigned int threadId, const char* name);
 
 #endif

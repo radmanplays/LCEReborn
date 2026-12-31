@@ -1,0 +1,162 @@
+name: Xbox 360 OXDK build
+
+on:
+  push:
+    branches:
+      - feature/xbox360-oxdk-port
+    paths:
+      - ".github/workflows/oxdk-xbox360.yml"
+      - "cmake/xbox360/**"
+      - "source/platform/xbox360/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oxdk-xbox360-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-xex:
+    name: Compile Xbox 360 modules and XEX
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      OXDK_DIR: ${{ github.workspace }}/.cache/oxdk
+      OXDK_LLVM: ${{ github.workspace }}/.cache/oxdk-llvm/build
+      XDK_CACHE_DIR: ${{ github.workspace }}/.cache/xdk
+
+    steps:
+      - name: Check out LCEReborn
+        uses: actions/checkout@v4
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake git ninja-build python3
+          df -h /
+
+      - name: Check out OXDK
+        run: |
+          git clone --depth 1 https://github.com/Horrible-Dev/OXDK.git "$OXDK_DIR"
+          test -f "$OXDK_DIR/oxdk.mk"
+          test -f "$OXDK_DIR/xbox360/xbox360.mk"
+
+      - name: Restore Xbox 360 SDK cache
+        id: xdk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/xdk
+          key: xdk-Linux-21256.3-extractor-v2
+          fail-on-cache-miss: true
+
+      # No SDK is downloaded or extracted on the runner. The job only uses an
+      # already cached, licensed XDK or fails. Provision the cache in the
+      # repository before using this workflow with a new SDK version.
+      - name: Verify cached Xbox 360 SDK
+        run: |
+          test -f "$XDK_CACHE_DIR/installed/lib/xbox/xboxkrnl.lib"
+          test -f "$XDK_CACHE_DIR/installed/lib/xbox/libcmt.lib"
+          echo "Using cached, developer-supplied XDK at $XDK_CACHE_DIR/installed"
+
+      - name: Restore patched LLVM compiler cache
+        id: llvm-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/oxdk-llvm
+          key: oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-objdump-v2-current
+          restore-keys: |
+            oxdk-llvm-${{ runner.os }}-llvmorg-22.1.8-
+
+      - name: Build patched Xenon LLVM toolchain
+        if: ${{ hashFiles('.cache/oxdk-llvm/build/bin/clang', '.cache/oxdk-llvm/build/bin/ld.lld') == '' }}
+        run: |
+          "$OXDK_DIR/scripts/build-llvm.sh" "${{ github.workspace }}/.cache/oxdk-llvm"
+          test -x "$OXDK_LLVM/bin/clang"
+          test -x "$OXDK_LLVM/bin/ld.lld"
+
+      - name: Build LLVM objdump required by OXDK linker
+        run: |
+          ninja -C "$OXDK_LLVM" llvm-objdump
+          test -x "$OXDK_LLVM/bin/llvm-objdump"
+
+      - name: Verify OXDK and SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDK_DIR="$XDK_CACHE_DIR/installed"
+          export OXDK_XBOX360_XDK="$XDK_DIR"
+          export OXDK_LLVM
+          cd "$OXDK_DIR"
+          . scripts/oxdk-env.sh xbox360
+          ./oxdk doctor
+          clang --version
+          llvm-objdump --version
+
+      - name: Compile and link Xbox 360 platform modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDK_DIR="$XDK_CACHE_DIR/installed"
+          export OXDK_XBOX360_XDK="$XDK_DIR"
+          export OXDK_LLVM
+          build_dir="$GITHUB_WORKSPACE/build/xbox360-modules"
+          make -C "$GITHUB_WORKSPACE/source/platform/xbox360/modules_test" \
+            OXDK_DIR="$OXDK_DIR" \
+            XDK_DIR="$XDK_DIR" \
+            OXDK_LLVM="$OXDK_LLVM" \
+            XDK_LIBS=xapilib,d3d9,libcMT \
+            OXDK360_LIBCXX=1 \
+            OXDK360_MS_BITFIELDS=1 \
+            XENON_ABI=1 \
+            OUTPUT_DIR="$build_dir"
+          test -s "$build_dir/default.xex"
+
+      - name: Build smoke XEX
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDK_DIR="$XDK_CACHE_DIR/installed"
+          export OXDK_XBOX360_XDK="$XDK_DIR"
+          export OXDK_LLVM
+          cmake -S cmake/xbox360 -B build/xbox360 -G Ninja \
+            -DOXDK_DIR="$OXDK_DIR" \
+            -DXDK_DIR="$XDK_DIR"
+          cmake --build build/xbox360 --target xbox360_smoke --parallel 2
+          test -s build/xbox360/default.xex
+
+      - name: Validate XEX2 and report build stats
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Xbox 360 module and smoke XEX validation"
+            echo
+            echo "Only compile and link ran. No emulator or console run."
+            echo
+            for xex in build/xbox360-modules/default.xex build/xbox360/default.xex; do
+              echo "### $xex"
+              echo
+              stat -c 'File size: %s bytes' "$xex"
+              sha256sum "$xex"
+              echo
+              python3 "$OXDK_DIR/xbox360/tools/xexutil/xexcheck.py" "$xex"
+              echo
+              python3 "$OXDK_DIR/xbox360/tools/xexutil/xexdump.py" "$xex"
+              echo
+            done
+          } | tee build/xbox360/xex-report.txt
+          cat build/xbox360/xex-report.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload XEX2 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcereborn-xbox360-xex
+          path: |
+            build/xbox360-modules/default.xex
+            build/xbox360/default.xex
+            build/xbox360/xex-report.txt
+          if-no-files-found: error
+          retention-days: 14

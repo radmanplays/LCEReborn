@@ -1,0 +1,54 @@
+// Native Xbox 360 compile check for the platform modules. The job is to link
+// every concrete module into a real XEX; this is not a game entry point.
+#include "game/core/CriticalSection.hpp"
+#include "platform/xbox360/C4JEventArrayImpl.hpp"
+#include "platform/xbox360/C4JEventImpl.hpp"
+#include "platform/xbox360/C4JThreadImpl.hpp"
+#include "platform/xbox360/PlatformTiming.hpp"
+#include "platform/xbox360/Runtime.hpp"
+#include "platform/xbox360/TLSStorage.hpp"
+#include "platform/xbox360/Xbox360Graphics.hpp"
+#include "platform/xbox360/Xbox360Input.hpp"
+
+namespace
+{
+int ModuleDone(void*)
+{
+    return 3;
+}
+}
+
+int main()
+{
+    C4JEventImpl automatic(C4JEvent::Mode0);
+    automatic.Set();
+    automatic.WaitForSignal(0);
+
+    C4JEventArrayImpl events(2, C4JEventArray::Mode0);
+    events.Set(0);
+    events.WaitForAny(0);
+
+    C4JThreadImpl thread(&ModuleDone, NULL, "module-test", 0);
+    thread.Run();
+    thread.WaitForCompletion(100);
+    const int exitCode = thread.GetExitCode();
+
+    C4JCriticalSection criticalSection;
+    InitializeCriticalSection(&criticalSection);
+    EnterCriticalSection(&criticalSection);
+    LeaveCriticalSection(&criticalSection);
+    DeleteCriticalSection(&criticalSection);
+
+    xbox360::XboxInputService input;
+    input.Initialize();
+    xbox360::ControllerState state;
+    input.PollState(0, state);
+    input.Shutdown();
+
+    xbox360::XboxGraphicsService graphics;
+    graphics.SetClearColor(0xFF101418u);
+    graphics.Shutdown();
+
+    SetThreadName(0, "main");
+    return exitCode == 3 && GetLastFileErrorCodeForViewer() != 0xFFFFFFFFu ? 0 : 1;
+}
