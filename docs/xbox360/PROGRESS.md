@@ -50,28 +50,53 @@ Updated: 2026-12-31
 - Changed the smoke Makefile library name to `libcMT`, matching OXDK's sample
   Makefiles. This is not a build result; the smoke XEX still has not been built.
 
+## Stage 3 (thread, event and runtime modules)
+
+- Dispatched the existing `oxdk-xbox360.yml` workflow on the remote
+  `feature/xbox360-oxdk-port` branch (run 13). It completed with success. The
+  run reused the cached SDK and patched LLVM, built the smoke XEX and passed
+  the XEX2 structural checks. The workflow does not run an emulator and it
+  builds only the smoke source at commit `c98d3216`; it does not compile the
+  new modules below. The workflow file is still deleted on this branch from
+  Stage 1, so the remote workflow remains the old auto-downloading version.
+- Added concrete Xbox 360 modules under `source/platform/xbox360/`:
+  `C4JThreadImpl`, `C4JEventImpl`, `C4JEventArrayImpl`, `Runtime` and
+  `CriticalSection`, plus `Runtime.hpp`, `PlatformTiming.hpp` and
+  `TLSStorage.hpp`. They use the XDK's Win32/XTL calls (`CreateThread`,
+  `CreateEvent`, `WaitForSingleObject`/`WaitForMultipleObjects`,
+  `XSetThreadProcessor`, TLS, `GetLastError`).
+- Added the Xbox branch to `game/core/CriticalSection.hpp` (Win32
+  `CRITICAL_SECTION` wrapper) and listed the new sources in
+  `tools/xbox360/game_build.py`.
+- Added a host test for the new modules. It compiles them against a small
+  fake `<xtl.h>` (`tools/tests/xbox360_fake_sdk/xtl.h`) and checks event
+  modes, timeouts, event-array waits, thread completion/exit codes and
+  critical sections. This is host logic testing, not an XDK compile.
+
 ## Verification in this environment
 
-- `python3 tools/tests/run_xbox360_portable_tests.py` passes after the
-  platform-wrapper changes.
+- `python3 tools/tests/run_xbox360_portable_tests.py` passes: the existing
+  platform tests and the new thread/event/runtime module tests both run.
 - Host syntax checks and shell syntax checks pass for the changed smoke and
   script files.
-- `python3 tools/xbox360/game_build.py list` writes the 2,866-entry plan.
-- CMake 4.5.2 configured the standalone project with a local OXDK checkout
-  and a marker-only fake XDK. `xbox360_game_plan` passed; `xbox360_game`
-  stopped at preflight with 27 expected blockers (13 missing platform modules,
-  7 missing third-party directories, 7 active PC/Wii U includes). No compile
-  or link was attempted.
-- Missing-XDK configure failed with the intended clear diagnostic.
-- No real game compile, XEX link, XEX2 inspection, emulator run or console run
-  was possible: OXDK, patched Xenon LLVM, an extracted XDK and hardware are
-  absent.
+- `python3 tools/xbox360/game_build.py list` writes the 2,871-entry plan
+  (2,845 game, 12 vendor, 8 net, 6 platform).
+- `python3 tools/xbox360/game_build.py preflight` now reports 21 blockers
+  (7 missing platform modules, 7 missing third-party directories, 7 active
+  PC/Wii U includes). Earlier it reported 27.
+- GitHub Actions run 13 of `oxdk-xbox360.yml` succeeded on the remote
+  `feature/xbox360-oxdk-port` commit `c98d3216`: smoke XEX build, XEX2
+  checks and artifact upload. It used the already cached SDK and LLVM.
+- The new modules have not been compiled with OXDK/XDK. No real game compile,
+  XEX link, emulator run or console run was possible locally: OXDK, patched
+  Xenon LLVM, an extracted XDK and hardware are absent.
 
 ## Blockers and unverified work
 
-- No Xbox platform implementation exists yet: entry point, D3D9 renderer,
-  shaders, audio, XInput polling, storage/profiles, filesystem, threads,
-  memory/timing, sockets and TLS/Live adapters all remain unimplemented.
+- The thread, event, critical-section and runtime-helper modules exist, but
+  the entry point, D3D9 renderer, shaders, audio, XInput polling,
+  storage/profiles, filesystem, sockets and TLS/Live adapters remain
+  unimplemented. The new modules are untested against the real XDK.
 - The engine still selects PC or Wii U concrete classes in shared headers and
   contains unguarded PC/Wii U/switch includes. About 167 standard threading
   call sites, exception usage and Xenon ABI/bitfield boundaries need an audit.
@@ -82,13 +107,13 @@ Updated: 2026-12-31
 
 ## Next actions
 
-1. Add concrete Xbox 360 platform headers/implementations for `C4JThread`,
-   events, filesystem and clock, then compile a small game-core subset with
-   OXDK once a legal local SDK and patched LLVM are available.
+1. Add the filesystem/file-API and runtime/storage headers, then compile the
+   new Xbox modules and a small game-core subset with OXDK on the GitHub
+   Actions runner or a local legal XDK.
 2. Implement the native entry point and D3D9 clear/triangle path behind
    `C4JRender`; validate with OXDK's `abitest` and `d3dclear` samples.
-3. Continue the dependency audit report to remove or adapt the remaining
-   unguarded platform includes before enabling full game compilation.
+3. Guard the seven remaining active PC/Wii U includes and add the seven
+   missing platform modules before enabling full game compilation.
 
 No console behavior, valid XEX output, completed port feature or multiplayer
 compatibility is claimed.

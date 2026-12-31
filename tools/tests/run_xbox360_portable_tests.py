@@ -7,29 +7,53 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPILER = os.environ.get("CXX", "c++")
+COMMON_FLAGS = ["-std=c++14", "-Wall", "-Wextra", "-Werror", "-pedantic"]
+
+
+def compile_and_run(executable: Path, flags: list[str], sources: list[Path]) -> None:
+    subprocess.run(
+        [COMPILER, *flags, *[str(source) for source in sources], "-o", str(executable)],
+        check=True,
+    )
+    subprocess.run([str(executable)], check=True)
 
 
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="lce-xbox360-tests-") as temporary:
-        executable = Path(temporary) / "xbox360-portable-tests"
-        subprocess.run(
+        directory = Path(temporary)
+
+        compile_and_run(
+            directory / "xbox360-portable-tests",
+            [*COMMON_FLAGS, "-I", str(ROOT / "source")],
             [
-                COMPILER,
-                "-std=c++14",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-                "-pedantic",
+                ROOT / "source/platform/xbox360/Xbox360Platform.cpp",
+                ROOT / "tools/tests/xbox360_portable_test.cpp",
+            ],
+        )
+
+        # Compiles the Xbox modules on the host against a fake <xtl.h> so the
+        # event, thread and critical-section logic is exercised before a real
+        # XDK build. This does not replace a real XDK compile or console run.
+        compile_and_run(
+            directory / "xbox360-module-tests",
+            [
+                *COMMON_FLAGS,
+                "-pthread",
+                "-DLCE_PLATFORM_XBOX360=1",
                 "-I",
                 str(ROOT / "source"),
-                str(ROOT / "source/platform/xbox360/Xbox360Platform.cpp"),
-                str(ROOT / "tools/tests/xbox360_portable_test.cpp"),
-                "-o",
-                str(executable),
+                "-I",
+                str(ROOT / "tools/tests/xbox360_fake_sdk"),
             ],
-            check=True,
+            [
+                ROOT / "source/platform/xbox360/C4JEventImpl.cpp",
+                ROOT / "source/platform/xbox360/C4JEventArrayImpl.cpp",
+                ROOT / "source/platform/xbox360/C4JThreadImpl.cpp",
+                ROOT / "source/platform/xbox360/CriticalSection.cpp",
+                ROOT / "source/platform/xbox360/Runtime.cpp",
+                ROOT / "tools/tests/xbox360_modules_test.cpp",
+            ],
         )
-        subprocess.run([str(executable)], check=True)
     return 0
 
 

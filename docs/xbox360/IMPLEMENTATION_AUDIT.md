@@ -42,7 +42,8 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
 | Controller model | `source/platform/xbox360/Xbox360Platform.{hpp,cpp}` | Converts a raw 4-slot controller state into normalized sticks, triggers, buttons and connect/disconnect transitions. This is host code, not XInput polling. |
 | Lifecycle model | `source/platform/xbox360/Xbox360Platform.{hpp,cpp}` | `PlatformRuntime` initializes eight abstract subsystems in order and rolls back on failure. It is not used by the game or by the smoke title. |
 | Service contracts | `source/platform/xbox360/Xbox360Services.hpp` | Abstract graphics, audio, input, filesystem, storage, memory, threading, TCP/UDP/HTTPS and clock interfaces. None has a native XDK implementation or an adapter to the game. |
-| Portable tests | `tools/tests/xbox360_portable_test.cpp` | Tests controller normalization and lifecycle ordering/rollback with a host compiler. |
+| Portable tests | `tools/tests/xbox360_portable_test.cpp`, `tools/tests/xbox360_modules_test.cpp`, `tools/tests/xbox360_fake_sdk/xtl.h` | Controller normalization and lifecycle tests, plus host tests of the Xbox event, event-array, thread, critical-section and runtime-helper modules against a fake `<xtl.h>`. |
+| Thread/event/runtime modules | `source/platform/xbox360/C4JThreadImpl.*`, `C4JEventImpl.*`, `C4JEventArrayImpl.*`, `Runtime.*`, `CriticalSection.cpp`, `PlatformTiming.hpp`, `TLSStorage.hpp` | Concrete XDK Win32/XTL implementation: `CreateThread`, events, `WaitForMultipleObjects`, `XSetThreadProcessor`, TLS, `GetLastError`, critical sections. Not compiled with OXDK/XDK yet. |
 | Build scripts | `scripts/build-xbox360.{sh,ps1}`, `scripts/prepare-xbox360-sdk.sh` | Configure the standalone CMake wrapper; SDK path is supplied locally and validated. |
 
 ## Missing implementation
@@ -143,15 +144,15 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
 
 | Check | Result |
 | --- | --- |
-| `python3 tools/tests/run_xbox360_portable_tests.py` | Passed on host (`c++`) before and after platform-seam changes |
+| `python3 tools/tests/run_xbox360_portable_tests.py` | Passed on host (`c++`), including the new thread/event/runtime module tests against a fake `<xtl.h>` |
 | Host C syntax check of smoke `main.c` | Passed |
 | Shell syntax checks of Xbox scripts | Passed |
-| `python3 tools/xbox360/game_build.py list` | Passed; wrote 2,866 source entries (2,845 game, 12 vendor, 8 net, 1 platform) |
+| `python3 tools/xbox360/game_build.py list` | Passed; wrote 2,871 source entries (2,845 game, 12 vendor, 8 net, 6 platform) |
 | CMake configure (4.5.2) with local OXDK and marker-only fake XDK | Passed for target generation; not a build test |
 | `xbox360_game_plan` target | Passed; wrote the 2,866-entry plan |
-| `xbox360_game` target | Stopped at preflight with 27 real blockers (13 missing platform modules, 7 missing third-party directories, 7 active PC/Wii U includes); OXDK was not invoked |
+| `xbox360_game` target / preflight | Stopped at preflight with 21 real blockers (7 missing platform modules, 7 missing third-party directories, 7 active PC/Wii U includes); OXDK was not invoked |
 | Missing-XDK configure diagnostic | Failed as intended with the clear `XDK_DIR` message |
-| OXDK `doctor` / ABI sample / D3D9 sample / smoke build | Not run; patched LLVM and real SDK absent |
+| OXDK `doctor` / ABI sample / D3D9 sample / smoke build | Not run locally. GitHub Actions run 13 of the removed `oxdk-xbox360.yml` (remote `feature/xbox360-oxdk-port`, commit `c98d3216`) succeeded: cached SDK and LLVM, smoke XEX build and XEX2 checks. No emulator was run. The new modules were not built by it. |
 | Real game compile/link, XEX2 validation, emulator or console run | Not run; not implemented |
 | PC/Wii U/Switch builds | Not rerun; changes are isolated to Xbox wrappers and docs/scripts; PC/Wii U paths should be unchanged |
 

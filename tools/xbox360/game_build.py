@@ -75,6 +75,7 @@ PLATFORM_SOURCE_CANDIDATES = [
     "source/platform/xbox360/C4JEventArrayImpl.cpp",
     "source/platform/xbox360/PlatformTiming.cpp",
     "source/platform/xbox360/TLSStorage.cpp",
+    "source/platform/xbox360/CriticalSection.cpp",
     "source/platform/xbox360/Renderer.cpp",
     "source/platform/xbox360/Xbox360Platform.cpp",
 ]

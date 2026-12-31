@@ -7,6 +7,13 @@
 #include <coreinit/fastmutex.h>
 
 typedef OSFastMutex C4JCriticalSection;
+#elif LCE_PLATFORM_XBOX360
+#include <xtl.h>
+
+struct C4JCriticalSection
+{
+    CRITICAL_SECTION section;
+};
 #elif LCE_PLATFORM_PC
 #include <mutex>
 
