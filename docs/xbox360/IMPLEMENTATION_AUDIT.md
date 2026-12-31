@@ -3,14 +3,14 @@
 Audited: 2026-12-31
 
 This audit replaces the earlier progress claims where they disagree with the
-tree. The branch contains OXDK research, a standalone smoke target, portable
-service tests and documentation. It does not contain a playable Xbox 360 port.
+tree. The branch contains OXDK research, standalone smoke and platform-module test
+targets, verified runner builds of both small XEX titles, portable service
+tests and documentation. It does not contain a playable Xbox 360 port.
 
 ## Branch and build state
 
 - The fork `origin` is `radmanplays/LCEReborn`. The remote branch
-  `feature/xbox360-oxdk-port` points at `c98d3216`, the same commit used by
-  this workspace branch.
+  `feature/xbox360-oxdk-port` holds the Stage 5 work verified by run 26.
 - There is no local `main` ref in this checkout. The port work starts after
   `a03324fb` and changes 19 files before this audit.
 - The top-level `CMakeLists.txt` is PC-first. It requires staged third-party
@@ -20,17 +20,20 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
 - `cmake/xbox360/CMakeLists.txt` is a separate, `LANGUAGES NONE` wrapper around
   OXDK Makefiles. It produces `default.xex` from a 9-line C smoke title. It
   also exposes OXDK `abitest`, `d3dclear` and `title` sample targets.
-- The previous `.github/workflows/oxdk-xbox360.yml` downloaded a third-party
-  SDK archive, downloaded an unpinned extraction helper from another
-  repository, and cached extracted SDK files. It has been removed because the
-  provenance and license of those downloads were not verified.
+- `.github/workflows/oxdk-xbox360.yml` is cache-only: it restores existing
+  licensed-XDK and patched-LLVM caches and fails if they are absent. It never
+  downloads or extracts an SDK. It prepares case aliases for the normalized
+  cache and runs OXDK build, XEX2 validation and artifact upload.
+- The module test XEX and smoke XEX were built with the real cached OXDK/XDK
+  in GitHub Actions run 26. No game XEX was built or run.
 - `scripts/prepare-xbox360-sdk.sh` previously contained a pinned SHA-256,
   hardcoded installer offsets and extraction logic. The installer was never
   available to verify those values. Extraction is now disabled; the script
   only validates a locally extracted XDK supplied by the developer.
-- Portable controller/lifecycle tests pass on the host. The OXDK smoke source
-  passes host C syntax checking. No Xbox 360 XEX has been built or run in this
-  environment. OXDK, its patched Xenon LLVM and a real XDK are unavailable.
+- Portable unit tests pass on the host. The module test XEX and smoke XEX
+  build and pass XEX2 structural checks on the runner. No emulator or console
+  run was done. OXDK, its patched Xenon LLVM and a real XDK are unavailable
+  locally.
 
 ## Existing implementation
 
@@ -42,10 +45,11 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
 | Controller model | `source/platform/xbox360/Xbox360Platform.{hpp,cpp}` | Converts a raw 4-slot controller state into normalized sticks, triggers, buttons and connect/disconnect transitions. This is host code, not XInput polling. |
 | Lifecycle model | `source/platform/xbox360/Xbox360Platform.{hpp,cpp}` | `PlatformRuntime` initializes eight abstract subsystems in order and rolls back on failure. It is not used by the game or by the smoke title. |
 | Service contracts | `source/platform/xbox360/Xbox360Services.hpp` | Abstract graphics, audio, input, filesystem, storage, memory, threading, TCP/UDP/HTTPS and clock interfaces. Input polling and graphics clear/present now have concrete services (below); no service has an adapter to the game. |
-| XInput service | `source/platform/xbox360/Xbox360Input.{hpp,cpp}` | Concrete `InputService`: polls four controllers with `XInputGetState` and maps raw state and connect/disconnect transitions through `ControllerStateMapper`. Host-tested with fake XInput; not compiled with XDK and not wired to `C_4JInput`. |
-| D3D9 clear/present service | `source/platform/xbox360/Xbox360Graphics.{hpp,cpp}` | Concrete `GraphicsService`: creates a 640x480 D3D9 device, clears color in `BeginFrame`, presents and releases. Host-tested with fake D3D9; no triangle, texture, state or shader path; not wired to `C4JRender`. |
-| Portable tests | `tools/tests/xbox360_portable_test.cpp`, `tools/tests/xbox360_modules_test.cpp`, `tools/tests/xbox360_fake_sdk/`, `tools/tests/test_xbox360_game_build.py` | Controller normalization and lifecycle tests; host tests of event, thread, critical-section, runtime-helper, XInput and D3D9 clear/present modules against fake `<xtl.h>`, `<xinputdefs.h>` and `<d3d9.h>`; 9 source-plan preflight/staging tests. |
-| Thread/event/runtime modules | `source/platform/xbox360/C4JThreadImpl.*`, `C4JEventImpl.*`, `C4JEventArrayImpl.*`, `Runtime.*`, `CriticalSection.cpp`, `PlatformTiming.hpp`, `TLSStorage.hpp` | Concrete XDK Win32/XTL implementation: `CreateThread`, events, `WaitForMultipleObjects`, `XSetThreadProcessor`, TLS, `GetLastError`, critical sections. Not compiled with OXDK/XDK yet. |
+| XInput service | `source/platform/xbox360/Xbox360Input.{hpp,cpp}` | Concrete `InputService`: polls four controllers with `XInputGetState` and maps raw state and connect/disconnect transitions through `ControllerStateMapper`. Host-tested and compiled/linked in the module test XEX; not wired to `C_4JInput`. |
+| D3D9 clear/present service | `source/platform/xbox360/Xbox360Graphics.{hpp,cpp}` | Concrete `GraphicsService`: creates a 640x480 D3D9 device, clears color in `BeginFrame`, presents and releases. Host-tested and compiled/linked in the module test XEX; no triangle, texture, state or shader path; not wired to `C4JRender`. |
+| Filesystem service | `source/platform/xbox360/Xbox360FileSystem.{hpp,cpp}` | Concrete `XboxFileSystemService` using XDK Win32 file calls for chunked read, atomic `.tmp`/`MoveFileExA` write, remove and directory creation. Host-tested and compiled/linked in the module test XEX; not wired to the game filesystem. |
+| Portable tests | `tools/tests/xbox360_portable_test.cpp`, `tools/tests/xbox360_modules_test.cpp`, `tools/tests/xbox360_fake_sdk/`, `tools/tests/test_xbox360_game_build.py`, `tools/tests/test_xbox360_xdk_aliases.py` | Controller normalization and lifecycle tests; host tests of event, thread, critical-section, runtime-helper, filesystem, XInput and D3D9 clear/present modules against fake SDK headers; 9 source-plan preflight/staging tests; XDK alias helper test. |
+| Thread/event/runtime modules | `source/platform/xbox360/C4JThreadImpl.*`, `C4JEventImpl.*`, `C4JEventArrayImpl.*`, `Runtime.*`, `CriticalSection.cpp`, `PlatformTiming.hpp`, `TLSStorage.hpp` | Concrete XDK Win32/XTL implementation: `CreateThread`, events, `WaitForMultipleObjects`, `XSetThreadProcessor`, TLS, `GetLastError`, critical sections. Compiled and linked with OXDK/XDK in the module test XEX; not wired to the game. |
 | Build scripts | `scripts/build-xbox360.{sh,ps1}`, `scripts/prepare-xbox360-sdk.sh` | Configure the standalone CMake wrapper; SDK path is supplied locally and validated. |
 
 ## Missing implementation
@@ -122,17 +126,19 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
 
 ## Build blockers
 
-1. **Missing toolchain and legal SDK.** This workspace has no OXDK checkout,
-   no patched Xenon LLVM, no extracted XDK and no hardware/devkit. The smoke
-   and game builds cannot be compiled, linked, inspected as XEX2 or executed.
-2. **Unverified SDK compatibility.** OXDK's layout and Makefile requirements
-   are documented, but no SDK version is proven compatible by an actual
-   `doctor`, ABI, D3D9 or XEX test here.
+1. **Missing local toolchain and legal SDK.** This workspace has no OXDK
+   checkout, no patched Xenon LLVM, no extracted XDK and no hardware/devkit.
+   The runner builds small XEX titles from existing caches, but the game build
+   still cannot be compiled or executed.
+2. **Limited SDK compatibility.** The cached XDK compiles, links and passes
+   XEX2 structural checks for the module test and smoke XEX. It is not proven
+   by an emulator or hardware run, and the game has not built with it.
 3. **Unverified extraction.** The old installer hash and offsets could not be
    checked against the installer. Extraction has been disabled instead of
    keeping an unverifiable path.
-4. **No Xbox platform classes.** Platform selection cannot compile shared game
-   code until the concrete Xbox classes exist.
+4. **Missing Xbox platform classes.** `CInput`, `CStorage`, `CProfile`,
+   `FileApi`, `FileSystem`, `Renderer` and `Main.cpp` are still missing, so
+   platform selection cannot compile shared game code.
 5. **No Xenon-compatible shaders/assets.** The game renderer needs a native
    shader pipeline and verified resource formats; PC/Wii U shader binaries
    are not interchangeable.
@@ -143,25 +149,26 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
 7. **No third-party layout for Xbox.** The root build expects Boost, zlib,
    libpng and other PC staging. An Xbox dependency plan must identify only
    legal, Xenon-buildable sources needed by selected game units.
-8. **No hardware/emulator verification.** Even a linked XEX would still need
-   XEX structural checks, emulator checks where valid, and real console tests.
+8. **No hardware/emulator verification.** The small XEX titles passed XEX2
+   structural checks only. Game XEX execution, emulator checks where valid,
+   and real console tests remain undone.
 
 ## Test status
 
 | Check | Result |
 | --- | --- |
-| `python3 tools/tests/run_xbox360_portable_tests.py` | Passed on host (`c++`): platform tests, Xbox platform module tests against fake `<xtl.h>`/`<xinputdefs.h>`/`<d3d9.h>`, and 9 source-plan tests |
+| `python3 tools/tests/run_xbox360_portable_tests.py` | Passed on host (`c++`): platform tests, Xbox platform module tests against fake SDK headers, 9 source-plan tests and XDK alias test |
 | `python3 tools/tests/test_xbox360_game_build.py` | Passed; 9 tests cover source listing, preflight blockers and staging behavior |
-| Host C syntax check of smoke `main.c` | Passed |
+| `python3 tools/tests/test_xbox360_xdk_aliases.py` | Passed; mixed-case include aliases created only for existing lower-case files |
 | Shell syntax checks of Xbox scripts | Passed |
-| `python3 tools/xbox360/game_build.py list` | Passed; wrote 2,873 source entries (2,845 game, 12 vendor, 8 net, 8 platform) |
+| `python3 tools/xbox360/game_build.py list` | Passed; wrote 2,874 source entries (2,845 game, 12 vendor, 8 net, 9 platform) |
 | CMake configure (4.5.2) with local OXDK and marker-only fake XDK | Passed for target generation; not a build test |
-| `xbox360_game_plan` target | Passed earlier; it now uses the same 2,873-entry source plan |
-| `xbox360_game` target / preflight | Stopped at preflight with 21 real blockers (7 missing platform modules, 7 missing third-party directories, 7 active PC/Wii U includes); OXDK was not invoked |
+| `xbox360_game_plan` target | Passed earlier; it now uses the same 2,874-entry source plan |
+| `xbox360_game` target / preflight | Stopped at preflight with 14 real blockers (7 missing platform modules and 7 missing third-party directories); no active PC/Wii U includes; OXDK was not invoked |
 | Missing-XDK configure diagnostic | Failed as intended with the clear `XDK_DIR` message |
-| OXDK `doctor` / ABI sample / D3D9 sample / smoke build | Not run locally. GitHub Actions run 13 of the removed `oxdk-xbox360.yml` (remote `feature/xbox360-oxdk-port`, commit `c98d3216`) succeeded: cached SDK and LLVM, smoke XEX build and XEX2 checks. No emulator was run. The new modules were not built by it. |
-| Real game compile/link, XEX2 validation, emulator or console run | Not run; not implemented |
-| PC/Wii U/Switch builds | Not rerun; changes are isolated to Xbox wrappers and docs/scripts; PC/Wii U paths should be unchanged |
+| OXDK `doctor` / ABI sample / D3D9 sample / module and smoke XEX | GitHub Actions run 26 (`53016520477`) on remote `feature/xbox360-oxdk-port` at commit `234c91ad` succeeded with cached SDK and patched LLVM: module test XEX and smoke XEX built, `xexcheck.py`/`xexdump.py` passed, artifacts uploaded. No emulator was run. Run 13 built only the smoke XEX. |
+| Real game compile/link, XEX2 validation, emulator or console run | Not run; missing platform classes and third-party layout |
+| PC/Wii U/Switch builds | Not rerun; changed files keep PC/Wii U paths behind their platform guards; should be unchanged |
 
 ## Recommended implementation order
 

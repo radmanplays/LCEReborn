@@ -1,9 +1,9 @@
 # Xbox 360 build status and instructions
 
-The Xbox 360 build is still an isolated OXDK smoke XEX, not a port of the
-game. It tests that a locally supplied OXDK/XDK can compile and link a small
-native title using the Xenon ABI. No proprietary SDK or game assets are
-included in this repository.
+The Xbox 360 build has an isolated OXDK smoke XEX and a native platform
+module test XEX, not a port of the game. They test that a locally supplied
+OXDK/XDK can compile and link native code using the Xenon ABI. No proprietary
+SDK or game assets are included in this repository.
 
 See [IMPLEMENTATION_AUDIT.md](IMPLEMENTATION_AUDIT.md) for the verified state
 of the port and remaining blockers.
@@ -83,9 +83,10 @@ are missing. It is not expected to compile until those dependencies and the
 native Xbox backends exist. The smoke target remains independent and
 unchanged.
 
-No GitHub Actions workflow downloads an SDK. Automatic SDK acquisition and
-the unpinned extraction helper were removed. CI should only build on a runner
-where the developer has provisioned OXDK and a licensed XDK explicitly.
+`.github/workflows/oxdk-xbox360.yml` is cache-only. It restores existing
+licensed-XDK and patched-LLVM caches, fails if they are absent, and never
+downloads or extracts an SDK. It builds the platform module test XEX and the
+smoke XEX, runs `xexcheck.py`/`xexdump.py` and uploads artifacts.
 
 ## Portable tests
 
@@ -94,10 +95,11 @@ python3 tools/tests/run_xbox360_portable_tests.py
 ```
 
 These tests cover controller normalization, connect/disconnect transitions,
-subsystem ordering/rollback and invalid configuration, the Xbox thread and
-event modules against a fake `<xtl.h>`, and the source-plan preflight and
-staging tool. They run on the host and do not compile against OXDK or
-validate native Xbox 360 APIs.
+subsystem ordering/rollback and invalid configuration, the Xbox thread,
+event, runtime, input, graphics and filesystem modules against a fake
+`<xtl.h>`/`<xinputdefs.h>`/`<d3d9.h>`, the source-plan preflight and staging
+tool, and the XDK header alias helper. They run on the host and do not
+compile against OXDK or validate native Xbox 360 APIs.
 
 The source-plan check can run without an SDK:
 
@@ -112,12 +114,13 @@ python3 tools/xbox360/game_build.py preflight \
 
 | Test | Status |
 | --- | --- |
-| OXDK ABI test | Not run; toolchain and XDK not available here |
-| Minimal XEX compile/link | Passed in GitHub Actions run 13 on the remote `feature/xbox360-oxdk-port` branch (commit `c98d3216`) using the cached SDK and patched LLVM. Not rerun locally; no emulator or console run |
-| Platform module host tests | Passed against fake `<xtl.h>`, `<xinputdefs.h>` and `<d3d9.h>`; not a real XDK build |
+| OXDK ABI test | Not run; no local toolchain and XDK here |
+| Native platform module XEX compile/link | Passed in GitHub Actions run 26 (`53016520477`) on remote `feature/xbox360-oxdk-port` at commit `234c91ad` using the cached XDK and patched LLVM; XEX2 checks passed |
+| Minimal smoke XEX compile/link | Passed in the same run 26; XEX2 checks passed and artifact uploaded |
+| Platform module host tests | Passed against fake `<xtl.h>`, `<xinputdefs.h>` and `<d3d9.h>` |
 | XEX boot on Xbox 360 | Not run; no console/development environment available |
-| Real game compile/link | Not run; target infrastructure only, platform classes missing |
-| Graphics clear/present, XInput polling | Concrete Xbox services exist and pass host tests; not wired to the game and not compiled with the XDK |
+| Real game compile/link | Not run; target infrastructure only, platform classes and third-party layout missing |
+| Graphics clear/present, XInput polling, filesystem service | Concrete Xbox services compiled and linked in the module test XEX; not wired to the game |
 | Full graphics, audio, storage, networking and game initialization | Not implemented |
 | World load/save and Live multiplayer/cross-play | Not implemented or tested |
 | Existing PC/Wii U/Switch builds | Not rerun; Xbox changes are isolated |

@@ -88,7 +88,9 @@
 #include "game/ui/UIScene_OnlineSettingsMenu.hpp"
 #include "game/ui/UIScene_EditServerMenu.hpp"
 #include "game/ui/UIScene_WritableBookMenu.hpp"
+#if LCE_PLATFORM_WIIU
 #include "platform/wiiu/UIComponent_WiiUDRC.hpp"
+#endif
 #if LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
 #include "platform/pc/PcShaderMenu.hpp"
 #endif

@@ -46,7 +46,9 @@
 #include "game/ui/fuiRenderNodeCodeGenRect.hpp"
 #include "game/ui/fuiRenderNodeStage.hpp"
 #include "game/ui/UILayer.hpp"
+#if LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
 #include "platform/pc/PcLiveBridge.hpp"
+#endif
 #include "platform/CInput.hpp"
 #include "platform/C4JInput.hpp"
 
@@ -677,6 +679,9 @@ void UIScene_LiveFriends::handleReload()
 
 bool UIScene_LiveFriends::ReadSocial()
 {
+#if LCE_PLATFORM_XBOX360
+    return false;
+#else
 #if LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
     PcLiveBridge::Scope accountScope(m_playerId);
 #endif
@@ -756,10 +761,16 @@ bool UIScene_LiveFriends::ReadSocial()
             return true;
     }
     return false;
+#endif
 }
 
 void UIScene_LiveFriends::PollLive()
 {
+#if LCE_PLATFORM_XBOX360
+    m_liveConnected = false;
+    m_connectionText = L"Live is not available on Xbox 360.";
+    return;
+#else
 #if LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
     PcLiveBridge::Scope accountScope(m_playerId);
 #endif
@@ -866,6 +877,7 @@ void UIScene_LiveFriends::PollLive()
             m_message = L"Live connection lost. Retrying...";
         }
     }
+#endif
 }
 
 const wchar_t* UIScene_LiveFriends::Entry::WiiUStatus() const
@@ -949,6 +961,12 @@ void UIScene_LiveFriends::PopulateLists()
 
 void UIScene_LiveFriends::SendAction(char action, unsigned int id)
 {
+#if LCE_PLATFORM_XBOX360
+    (void)action;
+    (void)id;
+    m_message = L"Live is not available on Xbox 360.";
+    return;
+#else
 #if LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
     PcLiveBridge::Scope accountScope(m_playerId);
 #endif
@@ -995,6 +1013,7 @@ void UIScene_LiveFriends::SendAction(char action, unsigned int id)
     m_actionStarted = System::processTimeInMilliSecs();
     if (action == 'V') m_inFlightInviteId = id;
     m_message = action == 'V' ? L"Sending invitation..." : L"Please wait...";
+#endif
 }
 
 bool UIScene_LiveFriends::JoinEntry(const Entry& entry)
@@ -1103,7 +1122,7 @@ int UIScene_LiveFriends::AddFriendKeyboardReturned(void* context, bool accepted)
                     scene->m_message = L"Sending friend request...";
                 }
                 else scene->m_message = L"Could not send the request.";
-#else
+#elif LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
                 PcLiveBridge::Scope callbackScope(scene->m_playerId);
                 FILE* file = PcLiveBridge::Open(L"social-action.tmp", L"wb");
                 if (file)
@@ -1118,6 +1137,9 @@ int UIScene_LiveFriends::AddFriendKeyboardReturned(void* context, bool accepted)
                         scene->m_message = L"Sending friend request...";
                     }
                 }
+#else
+                (void)request;
+                scene->m_message = L"Live is not available on Xbox 360.";
 #endif
             }
         }

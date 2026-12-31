@@ -1,8 +1,8 @@
 #include "game/ui/UILiveAvatar.hpp"
 #include "game/ui/UIScene.hpp"
 #include "game/core/BufferedImage.hpp"
-#include "platform/pc/PcLiveBridge.hpp"
 #if LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
+#include "platform/pc/PcLiveBridge.hpp"
 #include <memory>
 #endif
 #if LCE_PLATFORM_WIIU || LCE_PLATFORM_SWITCH
@@ -53,7 +53,7 @@ bool EncodeFace(unsigned char* rgba, int size, FacePng& output)
     png_destroy_write_struct(&png, &info);
     return true;
 }
-#if !LCE_PLATFORM_WIIU && !LCE_PLATFORM_SWITCH
+#if LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
 bool ReadSkin(const std::wstring& name, std::vector<unsigned char>& data)
 {
     FILE* file = PcLiveBridge::Open(name.c_str(), L"rb");
@@ -155,6 +155,12 @@ bool DecodeLiveFace(const unsigned char* bytes, std::size_t length, const std::s
 
 std::wstring RegisterLiveFaceIcon(UIScene& scene, unsigned int id, const std::string& revision)
 {
+#if LCE_PLATFORM_XBOX360
+    (void)scene;
+    (void)id;
+    (void)revision;
+    return std::wstring();
+#else
     std::vector<unsigned char> bytes;
 #if LCE_PLATFORM_WIIU || LCE_PLATFORM_SWITCH
     (void)revision;
@@ -231,4 +237,5 @@ std::wstring RegisterLiveFaceIcon(UIScene& scene, unsigned int id, const std::st
     std::memcpy(textureBytes, output.bytes, output.size);
     scene.registerSubstitutionTexture(textureName, textureBytes, static_cast<unsigned int>(output.size), true);
     return textureName;
+#endif
 }

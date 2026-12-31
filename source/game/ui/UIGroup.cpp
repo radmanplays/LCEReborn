@@ -8,7 +8,9 @@
 #include "game/minigame/Tutorial.hpp"
 #include "game/ui/UIComponent_PressStartToPlay.hpp"
 #include "game/ui/UIComponent_TutorialPopup.hpp"
+#if LCE_PLATFORM_WIIU
 #include "platform/wiiu/UIComponent_WiiUDRC.hpp"
+#endif
 #include "game/ui/UIScene_HUD.hpp"
 
 namespace

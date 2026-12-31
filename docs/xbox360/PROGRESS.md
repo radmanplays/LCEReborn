@@ -98,49 +98,83 @@ Updated: 2026-12-31
   with the real XDK and are not wired into the game or
   `C_4JInput`/`C4JRender`.
 
+## Stage 5 (native module build verified on runner, include guards)
+
+- Added concrete `XboxFileSystemService` (`Xbox360FileSystem.*`) using XDK
+  Win32 file calls with chunked read/write, `.tmp` plus `MoveFileExA` atomic
+  replacement, remove and recursive directory creation. Host-tested with the
+  fake SDK.
+- Added `source/platform/xbox360/modules_test/` and its OXDK Makefile. It
+  compiles and links `Runtime`, thread, event, event-array, critical-section,
+  platform, input, graphics and filesystem modules into a small native test
+  XEX using `XENON_ABI=1`, libc++ headers and XDK `xapilib,d3d9,libcMT`.
+- Restored `.github/workflows/oxdk-xbox360.yml` as a cache-only workflow. It
+  restores the existing licensed-XDK and patched-LLVM caches and never
+  downloads or extracts an SDK. It adds case aliases for the lowercased cache
+  (`TechPreview`, mixed-case XDK headers, `libcMT.lib`), exposes the patched
+  LLVM tools on `PATH`, compiles/links the module XEX, builds the smoke XEX,
+  runs `xexcheck.py` and `xexdump.py`, and uploads both XEX artifacts.
+- Fixed native compile and link errors found on the real toolchain:
+  XDK mixed-case header aliases; XDK `Rtl*CriticalSection` macro collision;
+  duplicate `InterlockedCompareExchangeRelease*` definitions that the XDK
+  already provides; missing `llvm-objcopy`/`llvm-ar`/`llvm-nm` on `PATH`;
+  and the `libcMT.lib` case mismatch in the normalized cache.
+- GitHub Actions run 26 (`53016520477`) at commit `234c91ad` succeeded on the
+  runner with the real OXDK/XDK toolchain: module XEX and smoke XEX built,
+  XEX2 structural checks passed, and artifacts uploaded. This is a build and
+  structural check only; no emulator or console run was done.
+- Guarded the seven active PC/Wii U includes in shared game files so they are
+  selected only for their platform. Added disabled Xbox branches for Live
+  social UI/avatar functions that have no Xbox networking yet. Preflight no
+  longer reports active PC/Wii U includes.
+- Added `tools/xbox360/prepare_xdk_aliases.py` with a host test for the
+  mixed-case header symlink scan.
+
 ## Verification in this environment
 
-- `python3 tools/tests/run_xbox360_portable_tests.py` passes: the platform
-  tests, the Xbox platform module tests (thread, event, runtime, input,
-  graphics clear/present) and 9 source-plan preflight/staging tests run.
+- `python3 tools/tests/run_xbox360_portable_tests.py` passes: platform tests,
+  Xbox platform module tests (thread, event, runtime, input, graphics,
+  filesystem), 9 source-plan preflight/staging tests and the XDK alias test.
 - Host syntax checks and shell syntax checks pass for the changed smoke and
   script files.
-- `python3 tools/xbox360/game_build.py list` writes the 2,873-entry plan
-  (2,845 game, 12 vendor, 8 net, 8 platform).
-- `python3 tools/xbox360/game_build.py preflight` now reports 21 blockers
-  (7 missing platform modules, 7 missing third-party directories, 7 active
-  PC/Wii U includes). Earlier it reported 27.
-- GitHub Actions run 13 of `oxdk-xbox360.yml` succeeded on the remote
-  `feature/xbox360-oxdk-port` commit `c98d3216`: smoke XEX build, XEX2
-  checks and artifact upload. It used the already cached SDK and LLVM.
-- The new modules have not been compiled with OXDK/XDK. No real game compile,
-  XEX link, emulator run or console run was possible locally: OXDK, patched
-  Xenon LLVM, an extracted XDK and hardware are absent.
+- `python3 tools/xbox360/game_build.py list` writes the 2,874-entry plan
+  (2,845 game, 12 vendor, 8 net, 9 platform).
+- `python3 tools/xbox360/game_build.py preflight` reports 14 blockers (7
+  missing platform modules, 7 missing third-party directories) and no active
+  PC/Wii U includes.
+- GitHub Actions run 26 (`53016520477`) of `oxdk-xbox360.yml` succeeded on the
+  remote `feature/xbox360-oxdk-port` commit `234c91ad`: native module test XEX
+  and smoke XEX built with OXDK/XDK, XEX2 checks passed, artifacts uploaded.
+  It used the already cached licensed XDK and patched LLVM.
+- No real game compile, game XEX link, emulator run or console run was
+  possible locally or on the runner: OXDK and XDK are absent locally, the game
+  modules and third-party layout are incomplete, and hardware is absent.
 
 ## Blockers and unverified work
 
-- The thread, event, critical-section, runtime-helper, XInput polling and
-  D3D9 clear/present modules exist, but the entry point, `C4JRender` game
-  renderer, shaders, audio, storage/profiles, filesystem, sockets and
-  TLS/Live adapters remain unimplemented. The new modules are untested
-  against the real XDK and are not wired into the game.
-- The engine still selects PC or Wii U concrete classes in shared headers and
-  contains unguarded PC/Wii U/switch includes. About 167 standard threading
-  call sites, exception usage and Xenon ABI/bitfield boundaries need an audit.
-- No SDK version is confirmed compatible with OXDK. No smoke XEX or real game
-  XEX was built in this environment.
-- No Xbox-to-PC/Wii U Live or multiplayer session has been tested. Cross-play
-  and Live features remain unimplemented on Xbox 360.
+- The thread, event, critical-section, runtime-helper, filesystem, XInput
+  polling and D3D9 clear/present modules compile and link with OXDK/XDK in the
+  module test XEX. They are not wired into the game. The entry point,
+  `C4JRender` game renderer, shaders, audio, storage/profiles, sockets and
+  TLS/Live adapters remain unimplemented.
+- The engine still selects missing Xbox platform classes in shared headers.
+  About 167 standard threading call sites, exception usage and Xenon
+  ABI/bitfield boundaries need an audit.
+- No SDK version is confirmed compatible beyond this cached XDK compile, link
+  and XEX2 structural check. No real game XEX was built.
+- No Xbox-to-PC/Wii U Live or multiplayer session has been tested. Xbox Live
+  features remain disabled and cross-play remains unimplemented on Xbox 360.
 
 ## Next actions
 
-1. Compile the new Xbox modules and a small game-core subset with OXDK on a
-   runner or local setup with a legal XDK; add the native entry point.
+1. Add the native entry point and remaining Xbox platform wrappers
+   (`CInput`, `CStorage`, `CProfile`, `FileApi`, `FileSystem`, `Renderer`),
+   plus the third-party Xbox layout, before enabling full game compilation.
 2. Wire XInput into `C4JInput` and D3D9 clear/triangle into `C4JRender`;
    validate with OXDK's `abitest` and `d3dclear` samples.
-3. Add filesystem/file-API and storage/profile modules, guard the seven
-   remaining active PC/Wii U includes and add the seven missing platform
-   modules before enabling full game compilation.
+3. Add native audio, networking and homebrew storage/profile adapters; keep
+   Xbox Live disabled and use only LCEReborn Live infrastructure for online
+   play.
 
 No console behavior, valid XEX output, completed port feature or multiplayer
 compatibility is claimed.

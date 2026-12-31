@@ -8,7 +8,9 @@
 #include <sstream>
 #include "game/core/System.hpp"
 #include "game/client/audio/SoundEvents.hpp"
+#if LCE_PLATFORM_PC && !LCE_PLATFORM_SWITCH
 #include "platform/pc/PcLiveBridge.hpp"
+#endif
 #include "game/ui/UILiveAvatar.hpp"
 #include <string>
 #if LCE_PLATFORM_WIIU || LCE_PLATFORM_SWITCH
