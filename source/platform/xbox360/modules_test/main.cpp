@@ -7,6 +7,7 @@
 #include "platform/xbox360/PlatformTiming.hpp"
 #include "platform/xbox360/Runtime.hpp"
 #include "platform/xbox360/TLSStorage.hpp"
+#include "platform/xbox360/Xbox360FileSystem.hpp"
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
 
@@ -48,6 +49,10 @@ int main()
     xbox360::XboxGraphicsService graphics;
     graphics.SetClearColor(0xFF101418u);
     graphics.Shutdown();
+
+    xbox360::XboxFileSystemService files;
+    files.Initialize();
+    files.Shutdown();
 
     SetThreadName(0, "main");
     return exitCode == 3 && GetLastFileErrorCodeForViewer() != 0xFFFFFFFFu ? 0 : 1;

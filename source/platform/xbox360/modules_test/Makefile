@@ -12,6 +12,7 @@ SRCS := main.cpp \
         ../Xbox360Platform.cpp \
         ../Xbox360Input.cpp \
         ../Xbox360Graphics.cpp \
+        ../Xbox360FileSystem.cpp \
         ../Runtime.cpp \
         ../C4JThreadImpl.cpp \
         ../C4JEventImpl.cpp \

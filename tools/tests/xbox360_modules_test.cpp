@@ -3,12 +3,16 @@
 #include "platform/xbox360/C4JEventImpl.hpp"
 #include "platform/xbox360/C4JThreadImpl.hpp"
 #include "platform/xbox360/Runtime.hpp"
+#include "platform/xbox360/Xbox360FileSystem.hpp"
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
 
 #include <atomic>
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 #include <d3d9.h>
 #include <xinputdefs.h>
 
@@ -218,6 +222,60 @@ void TestGraphicsService()
     assert(!graphics.IsInitialized());
     fake_d3d9::CreateResult() = 0;
 }
+
+void TestFileSystemService()
+{
+    char root[] = "/tmp/lce-xbox360-fs-XXXXXX";
+    assert(mkdtemp(root) != NULL);
+
+    char nested[512];
+    char savePath[512];
+    snprintf(nested, sizeof(nested), "%s/saves/nested", root);
+    snprintf(savePath, sizeof(savePath), "%s/saves/world.bin", root);
+
+    xbox360::XboxFileSystemService files;
+    size_t bytesRead = 0;
+    const char payload[] = "hello world";
+    assert(files.ReadFile(savePath, NULL, 0, bytesRead).status == xbox360::Status::NotInitialized);
+    assert(files.Initialize().Succeeded());
+    assert(files.Initialize().status == xbox360::Status::AlreadyInitialized);
+
+    assert(files.CreateDirectories(nested).Succeeded());
+    assert(files.CreateDirectories(nested).Succeeded());
+    assert(files.ReadFile(savePath, NULL, 0, bytesRead).status == xbox360::Status::NotFound);
+    assert(files.RemoveFile(savePath).status == xbox360::Status::NotFound);
+
+    assert(files.WriteFileAtomic(savePath, payload, sizeof(payload) - 1).Succeeded());
+    char buffer[32];
+    memset(buffer, 0, sizeof(buffer));
+    assert(files.ReadFile(savePath, buffer, sizeof(buffer), bytesRead).Succeeded());
+    assert(bytesRead == sizeof(payload) - 1);
+    assert(strcmp(buffer, payload) == 0);
+
+    assert(files.ReadFile(savePath, buffer, 4, bytesRead).status == xbox360::Status::NoSpace);
+    assert(bytesRead == sizeof(payload) - 1);
+
+    const char replacement[] = "new";
+    assert(files.WriteFileAtomic(savePath, replacement, sizeof(replacement) - 1).Succeeded());
+    memset(buffer, 0, sizeof(buffer));
+    assert(files.ReadFile(savePath, buffer, sizeof(buffer), bytesRead).Succeeded());
+    assert(bytesRead == sizeof(replacement) - 1);
+    assert(strcmp(buffer, replacement) == 0);
+
+    assert(files.RemoveFile(savePath).Succeeded());
+    assert(files.RemoveFile(savePath).status == xbox360::Status::NotFound);
+    assert(files.ReadFile(savePath, buffer, sizeof(buffer), bytesRead).status == xbox360::Status::NotFound);
+    assert(files.WriteFileAtomic(savePath, NULL, 1).status == xbox360::Status::InvalidArgument);
+
+    files.Shutdown();
+    assert(files.ReadFile(savePath, buffer, sizeof(buffer), bytesRead).status == xbox360::Status::NotInitialized);
+
+    assert(rmdir(nested) == 0);
+    char saves[512];
+    snprintf(saves, sizeof(saves), "%s/saves", root);
+    assert(rmdir(saves) == 0);
+    assert(rmdir(root) == 0);
+}
 }
 
 int main()
@@ -230,6 +288,7 @@ int main()
     TestRuntimeHelpers();
     TestInputService();
     TestGraphicsService();
+    TestFileSystemService();
     puts("Xbox 360 platform module tests passed.");
     return 0;
 }

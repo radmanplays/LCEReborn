@@ -61,6 +61,19 @@ jobs:
           test -f "$XDK_CACHE_DIR/installed/lib/xbox/libcmt.lib"
           echo "Using cached, developer-supplied XDK at $XDK_CACHE_DIR/installed"
 
+      # The normalized cache lowercases directory names, while OXDK's
+      # xbox360.mk looks up TechPreview/Jul12Compiler/include/xbox.
+      - name: Prepare XDK case aliases
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$XDK_CACHE_DIR/installed"
+          if [ -d "$sdk/techpreview/jul12compiler" ]; then
+            test -e "$sdk/TechPreview" || ln -s techpreview "$sdk/TechPreview"
+            test -e "$sdk/techpreview/Jul12Compiler" || ln -s jul12compiler "$sdk/techpreview/Jul12Compiler"
+          fi
+          test -f "$sdk/TechPreview/Jul12Compiler/include/xbox/excpt.h"
+
       - name: Restore patched LLVM compiler cache
         id: llvm-cache
         uses: actions/cache/restore@v4

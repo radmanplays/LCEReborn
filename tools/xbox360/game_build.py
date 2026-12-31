@@ -80,6 +80,7 @@ PLATFORM_SOURCE_CANDIDATES = [
     "source/platform/xbox360/Xbox360Platform.cpp",
     "source/platform/xbox360/Xbox360Input.cpp",
     "source/platform/xbox360/Xbox360Graphics.cpp",
+    "source/platform/xbox360/Xbox360FileSystem.cpp",
 ]
 
 FORBIDDEN_INCLUDE = re.compile(

@@ -5,10 +5,14 @@
 // used by the Xbox 360 thread, event, critical-section and runtime modules.
 
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdio>
+#include <cstring>
 #include <mutex>
+#include <sys/stat.h>
 #include <thread>
 #include <vector>
 
@@ -21,6 +25,25 @@
 #define WAIT_FAILED 0xFFFFFFFFu
 #define TLS_OUT_OF_INDEXES 0xFFFFFFFFu
 #define STILL_ACTIVE 259
+#define INVALID_HANDLE_VALUE ((HANDLE)(long)-1)
+#define INVALID_FILE_SIZE 0xFFFFFFFFu
+#define GENERIC_READ 0x80000000u
+#define GENERIC_WRITE 0x40000000u
+#define FILE_SHARE_READ 1u
+#define FILE_ATTRIBUTE_NORMAL 0x80u
+#define CREATE_NEW 1u
+#define CREATE_ALWAYS 2u
+#define OPEN_EXISTING 3u
+#define OPEN_ALWAYS 4u
+#define TRUNCATE_EXISTING 5u
+#define MOVEFILE_REPLACE_EXISTING 1u
+#define MOVEFILE_WRITE_THROUGH 8u
+#ifndef ERROR_SUCCESS
+#define ERROR_SUCCESS 0L
+#endif
+#define ERROR_FILE_NOT_FOUND 2L
+#define ERROR_PATH_NOT_FOUND 3L
+#define ERROR_ALREADY_EXISTS 183L
 
 typedef unsigned int DWORD;
 typedef int LONG;
@@ -92,14 +115,15 @@ inline DWORD NextThreadId()
 
 struct FakeHandle
 {
+    FakeHandle(bool eventHandle = false, bool fileHandle = false) : isEvent(eventHandle), isFile(fileHandle) {}
     bool isEvent;
+    bool isFile;
 };
 
 struct FakeEvent : FakeHandle
 {
-    FakeEvent(bool manualReset, bool initialSignal)
+    FakeEvent(bool manualReset, bool initialSignal) : FakeHandle(true, false)
     {
-        isEvent = true;
         this->manualReset = manualReset;
         signaled = initialSignal;
         closed = false;
@@ -149,6 +173,26 @@ inline void DeleteCriticalSection(CRITICAL_SECTION*)
 {
 }
 
+namespace fake_xtl
+{
+struct FakeFile : FakeHandle
+{
+    explicit FakeFile(FILE* handle) : FakeHandle(false, true), file(handle) {}
+    FILE* file;
+};
+
+inline DWORD& LastError()
+{
+    static thread_local DWORD error = 0;
+    return error;
+}
+
+inline void SetLastError(DWORD error)
+{
+    LastError() = error;
+}
+}
+
 inline HANDLE CreateEvent(LPSECURITY_ATTRIBUTES, BOOL manualReset, BOOL initialState, LPCTSTR)
 {
     return new fake_xtl::FakeEvent(manualReset != FALSE, initialState != FALSE);
@@ -177,9 +221,17 @@ inline BOOL ResetEvent(HANDLE handle)
 
 inline BOOL CloseHandle(HANDLE handle)
 {
-    if (handle == NULL)
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE)
         return FALSE;
     fake_xtl::FakeHandle* base = static_cast<fake_xtl::FakeHandle*>(handle);
+    if (base->isFile)
+    {
+        fake_xtl::FakeFile* file = static_cast<fake_xtl::FakeFile*>(base);
+        if (file->file != NULL)
+            fclose(file->file);
+        delete file;
+        return TRUE;
+    }
     if (base->isEvent)
     {
         fake_xtl::FakeEvent* event = static_cast<fake_xtl::FakeEvent*>(base);
@@ -297,7 +349,7 @@ inline HANDLE CreateThread(LPSECURITY_ATTRIBUTES, DWORD, LPTHREAD_START_ROUTINE 
         fake_xtl::ThreadId() = id;
         entry(argument);
     }).detach();
-    return new fake_xtl::FakeHandle{false};
+    return new fake_xtl::FakeHandle(false);
 }
 
 inline BOOL XSetThreadProcessor(HANDLE, int)
@@ -333,9 +385,120 @@ inline LPVOID TlsGetValue(DWORD index)
     return index < slots.size() ? slots[index] : NULL;
 }
 
+inline HANDLE CreateFileA(const char* fileName, DWORD desiredAccess, DWORD, void*, DWORD creationDisposition, DWORD, HANDLE)
+{
+    fake_xtl::SetLastError(0);
+    if (fileName == NULL)
+    {
+        fake_xtl::SetLastError(ERROR_PATH_NOT_FOUND);
+        return INVALID_HANDLE_VALUE;
+    }
+    const bool read = (desiredAccess & GENERIC_READ) != 0;
+    const bool write = (desiredAccess & GENERIC_WRITE) != 0;
+    const char* mode = NULL;
+    if (creationDisposition == CREATE_ALWAYS || creationDisposition == CREATE_NEW)
+        mode = "wb";
+    else if (creationDisposition == OPEN_EXISTING)
+        mode = (read && write) ? "r+b" : (write ? "wb" : "rb");
+    else
+        mode = (read && write) ? "r+b" : "wb";
+    FILE* file = fopen(fileName, mode);
+    if (file == NULL && creationDisposition == OPEN_ALWAYS && read && write)
+        file = fopen(fileName, "w+b");
+    if (file == NULL)
+    {
+        fake_xtl::SetLastError(errno == ENOENT ? ERROR_FILE_NOT_FOUND : ERROR_PATH_NOT_FOUND);
+        return INVALID_HANDLE_VALUE;
+    }
+    return new fake_xtl::FakeFile(file);
+}
+
+inline DWORD GetFileSize(HANDLE handle, DWORD* high)
+{
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE || !static_cast<fake_xtl::FakeHandle*>(handle)->isFile)
+    {
+        fake_xtl::SetLastError(6);
+        return INVALID_FILE_SIZE;
+    }
+    FILE* file = static_cast<fake_xtl::FakeFile*>(static_cast<fake_xtl::FakeHandle*>(handle))->file;
+    const long position = ftell(file);
+    fseek(file, 0, SEEK_END);
+    const long size = ftell(file);
+    fseek(file, position, SEEK_SET);
+    if (high != NULL)
+        *high = 0;
+    return size < 0 ? INVALID_FILE_SIZE : static_cast<DWORD>(size);
+}
+
+inline BOOL ReadFile(HANDLE handle, void* buffer, DWORD bytesToRead, DWORD* bytesRead, void*)
+{
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE || !static_cast<fake_xtl::FakeHandle*>(handle)->isFile)
+        return FALSE;
+    FILE* file = static_cast<fake_xtl::FakeFile*>(static_cast<fake_xtl::FakeHandle*>(handle))->file;
+    const size_t read = fread(buffer, 1, bytesToRead, file);
+    if (bytesRead != NULL)
+        *bytesRead = static_cast<DWORD>(read);
+    return TRUE;
+}
+
+inline BOOL WriteFile(HANDLE handle, const void* buffer, DWORD bytesToWrite, DWORD* bytesWritten, void*)
+{
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE || !static_cast<fake_xtl::FakeHandle*>(handle)->isFile)
+        return FALSE;
+    FILE* file = static_cast<fake_xtl::FakeFile*>(static_cast<fake_xtl::FakeHandle*>(handle))->file;
+    const size_t written = fwrite(buffer, 1, bytesToWrite, file);
+    if (bytesWritten != NULL)
+        *bytesWritten = static_cast<DWORD>(written);
+    return TRUE;
+}
+
+inline BOOL FlushFileBuffers(HANDLE handle)
+{
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE || !static_cast<fake_xtl::FakeHandle*>(handle)->isFile)
+        return FALSE;
+    FILE* file = static_cast<fake_xtl::FakeFile*>(static_cast<fake_xtl::FakeHandle*>(handle))->file;
+    return fflush(file) == 0 ? TRUE : FALSE;
+}
+
+inline BOOL DeleteFileA(const char* path)
+{
+    fake_xtl::SetLastError(0);
+    if (path == NULL || remove(path) != 0)
+    {
+        fake_xtl::SetLastError(errno == ENOENT ? ERROR_FILE_NOT_FOUND : ERROR_PATH_NOT_FOUND);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+inline BOOL MoveFileExA(const char* from, const char* to, DWORD)
+{
+    fake_xtl::SetLastError(0);
+    if (from == NULL || to == NULL || rename(from, to) != 0)
+    {
+        fake_xtl::SetLastError(errno == ENOENT ? ERROR_FILE_NOT_FOUND : ERROR_PATH_NOT_FOUND);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+inline BOOL CreateDirectoryA(const char* path, void*)
+{
+    fake_xtl::SetLastError(0);
+    if (path != NULL && mkdir(path, 0777) == 0)
+        return TRUE;
+    if (errno == EEXIST)
+    {
+        fake_xtl::SetLastError(ERROR_ALREADY_EXISTS);
+        return FALSE;
+    }
+    fake_xtl::SetLastError(errno == ENOENT ? ERROR_PATH_NOT_FOUND : ERROR_FILE_NOT_FOUND);
+    return FALSE;
+}
+
 inline DWORD GetLastError()
 {
-    return 0;
+    return fake_xtl::LastError();
 }
 
 #endif
