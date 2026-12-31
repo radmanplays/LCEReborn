@@ -73,10 +73,41 @@ jobs:
             test -e "$sdk/techpreview/Jul12Compiler" || ln -s jul12compiler "$sdk/techpreview/Jul12Compiler"
           fi
           test -f "$sdk/TechPreview/Jul12Compiler/include/xbox/excpt.h"
-          while IFS= read -r header; do
-            ln -sf "$(basename "$header")" "$(dirname "$header")/PPCIntrinsics.h"
-          done < <(find "$sdk" -type f -iname 'ppcintrinsics.h')
-          test -n "$(find "$sdk" -name 'PPCIntrinsics.h' -print -quit)"
+          # XDK headers include each other with mixed case. The normalized
+          # cache is lowercase, so add aliases for every mixed-case include
+          # whose lowercase file exists.
+          python3 - "$sdk" <<'PY'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          sdk = Path(sys.argv[1])
+          by_lower = {}
+          for path in sdk.rglob('*'):
+              if path.is_file() and not path.is_symlink():
+                  by_lower.setdefault(path.name.lower(), path)
+          created = 0
+          for path in sdk.rglob('*.h'):
+              try:
+                  text = path.read_text(errors='ignore')
+              except OSError:
+                  continue
+              for name in re.findall(r'#\s*include\s*[<"]([^>"]+)[>"]', text):
+                  base = name.replace('\\', '/').rsplit('/', 1)[-1]
+                  if not any(character.isupper() for character in base):
+                      continue
+                  lower = by_lower.get(base.lower())
+                  if lower is None or lower.parent != path.parent:
+                      continue
+                  alias = lower.with_name(base)
+                  if not alias.exists() and not alias.is_symlink():
+                      os.symlink(lower.name, alias)
+                      created += 1
+          print(f'Created {created} XDK header case aliases')
+          PY
+          test -f "$sdk/include/xbox/PPCIntrinsics.h"
+          test -f "$sdk/include/xbox/VectorIntrinsics.h"
 
       - name: Restore patched LLVM compiler cache
         id: llvm-cache
