@@ -11,15 +11,12 @@ if [ -z "${OXDK_DIR:-}" ]; then
     exit 2
 fi
 if [ -z "${XDK_DIR:-}" ]; then
-    if [ -n "${XDK_INSTALLER:-}" ] || [ -n "${XDK_ARCHIVE:-}" ] ||
-       [ -f "${LCE_XBOX360_SDK_CACHE:-/tmp/lce-xbox360-sdk}/XBOX360 SDK 21256.3.exe" ] ||
-       [ -f "${LCE_XBOX360_SDK_CACHE:-/tmp/lce-xbox360-sdk}/sdk-21256.3.zip" ]; then
-        XDK_DIR=$("$repo_root/scripts/prepare-xbox360-sdk.sh")
-    else
-        echo "Set XDK_DIR to a legally supplied local Xbox 360 XDK, or set XDK_INSTALLER." >&2
-        exit 2
-    fi
+    echo "Set XDK_DIR to a locally supplied, already-extracted Xbox 360 XDK." >&2
+    echo "Run scripts/prepare-xbox360-sdk.sh /path/to/extracted/XDK to validate the path." >&2
+    exit 2
 fi
+
+XDK_DIR=$("$repo_root/scripts/prepare-xbox360-sdk.sh" "$XDK_DIR")
 
 cmake -S "$repo_root/cmake/xbox360" -B "$build_dir" \
     -DOXDK_DIR="$OXDK_DIR" -DXDK_DIR="$XDK_DIR"

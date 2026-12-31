@@ -1,0 +1,188 @@
+# Xbox 360 implementation audit
+
+Audited: 2026-12-31
+
+This audit replaces the earlier progress claims where they disagree with the
+tree. The branch contains OXDK research, a standalone smoke target, portable
+service tests and documentation. It does not contain a playable Xbox 360 port.
+
+## Branch and build state
+
+- The fork `origin` is `radmanplays/LCEReborn`. The remote branch
+  `feature/xbox360-oxdk-port` points at `c98d3216`, the same commit used by
+  this workspace branch.
+- There is no local `main` ref in this checkout. The port work starts after
+  `a03324fb` and changes 19 files before this audit.
+- The top-level `CMakeLists.txt` is PC-first. It requires staged third-party
+  sources (`build/third_party`), downloads SDL3, Opus and RNNoise, builds PC
+  audio, and compiles `source/platform/pc` plus shared Wii U memory/timing
+  files. It cannot configure for Xbox 360 and must stay unchanged for PC.
+- `cmake/xbox360/CMakeLists.txt` is a separate, `LANGUAGES NONE` wrapper around
+  OXDK Makefiles. It produces `default.xex` from a 9-line C smoke title. It
+  also exposes OXDK `abitest`, `d3dclear` and `title` sample targets.
+- The previous `.github/workflows/oxdk-xbox360.yml` downloaded a third-party
+  SDK archive, downloaded an unpinned extraction helper from another
+  repository, and cached extracted SDK files. It has been removed because the
+  provenance and license of those downloads were not verified.
+- `scripts/prepare-xbox360-sdk.sh` previously contained a pinned SHA-256,
+  hardcoded installer offsets and extraction logic. The installer was never
+  available to verify those values. Extraction is now disabled; the script
+  only validates a locally extracted XDK supplied by the developer.
+- Portable controller/lifecycle tests pass on the host. The OXDK smoke source
+  passes host C syntax checking. No Xbox 360 XEX has been built or run in this
+  environment. OXDK, its patched Xenon LLVM and a real XDK are unavailable.
+
+## Existing implementation
+
+| Area | Files | Actual state |
+| --- | --- | --- |
+| OXDK research | `docs/xbox360/OXDK.md`, `XDK_COMPATIBILITY.md` | Documents OXDK's Xenon ABI, `-fno-exceptions`, disabled standard threads, libc++ options, XDK layout and unknown SDK compatibility. No SDK is confirmed compatible. |
+| Build wrapper | `cmake/xbox360/CMakeLists.txt` | Builds only OXDK samples and the smoke title. Requires an XDK marker file and local OXDK checkout. |
+| Smoke title | `source/platform/xbox360/smoke/main.c`, `Makefile` | Prints one `DbgPrint` line, returns to firmware, uses `xapilib` and `libcmt`. No graphics, input, storage, audio or network. |
+| Controller model | `source/platform/xbox360/Xbox360Platform.{hpp,cpp}` | Converts a raw 4-slot controller state into normalized sticks, triggers, buttons and connect/disconnect transitions. This is host code, not XInput polling. |
+| Lifecycle model | `source/platform/xbox360/Xbox360Platform.{hpp,cpp}` | `PlatformRuntime` initializes eight abstract subsystems in order and rolls back on failure. It is not used by the game or by the smoke title. |
+| Service contracts | `source/platform/xbox360/Xbox360Services.hpp` | Abstract graphics, audio, input, filesystem, storage, memory, threading, TCP/UDP/HTTPS and clock interfaces. None has a native XDK implementation or an adapter to the game. |
+| Portable tests | `tools/tests/xbox360_portable_test.cpp` | Tests controller normalization and lifecycle ordering/rollback with a host compiler. |
+| Build scripts | `scripts/build-xbox360.{sh,ps1}`, `scripts/prepare-xbox360-sdk.sh` | Configure the standalone CMake wrapper; SDK path is supplied locally and validated. |
+
+## Missing implementation
+
+- **Game entry and platform selection.** `source/platform/Platform.hpp` only
+  recognizes PC and Wii U. `CInput.hpp`, `CStorage.hpp`, `FileApi.hpp`,
+  `FileSystem.hpp`, `Runtime.hpp`, `CProfile.hpp`, `C4JThreadImpl.hpp`,
+  `C4JEventArrayImpl.hpp` and `game/client/render/Renderer.hpp` only include
+  PC or Wii U concrete classes. There is no Xbox 360 branch, entry point or
+  shutdown path.
+- **Real game target.** No target compiles `source/game/`, `source/vendor/`,
+  shared `source/net/` or an Xbox platform layer. The smoke title is not the
+  game. The top-level source list has 2,851 `source/game/*.cpp` units before
+  exclusions; the PC build excludes Wii U middleware units and adds 12 vendor
+  units. The shared tree also includes platform headers directly in many
+  files, including PC/Wii U/switch paths that need guarded adapters.
+- **Renderer/shaders.** `C4JRender` has a large contract covering matrices,
+  command buffers, textures, states, viewports, thumbnails, memory buckets and
+  D3D/2D drawing. PC OpenGL and Wii U GX2 backends cannot be reused. There is
+  no D3D9 device, swap chain/present, state translation, vertex/index buffer,
+  texture or shader path. PC shaders and Wii U shader data are not Xenon
+  shaders.
+- **Input.** No XInput/XDK controller polling, four-player assignment,
+  connection callback, trigger/stick mapping into `C_4JInput`, keyboard/text
+  entry, or split-screen profile mapping. Only normalization math exists.
+- **Audio.** No native audio device, mixer, voice decoder or sound-bank
+  integration. The PC SDL/Opus/RNNoise audio stack is not an Xbox dependency.
+- **Filesystem and saves.** No Xbox file API, mount/path mapping, directory
+  enumeration, storage-device discovery, XContent/profile domain, safe atomic
+  save replacement, save metadata/thumbnail support or DLC/pack access.
+  `C4JStorage` remains selected to PC or Wii U only.
+- **Threads, events and atomics.** No Xbox implementation of `C4JThread`,
+  `C4JEvent*`, critical sections or TLS. The shared tree has about 167 uses of
+  `std::thread`, `std::mutex`, `std::condition_variable` or `std::atomic`.
+  OXDK documents that its libc++ configuration disables standard threading;
+  XDK thread primitives must replace the unsupported uses.
+- **Memory and timing.** No Xenon heap/alignment policy or bounded memory
+  plan. Wii U MEM1/MEM2 concepts do not apply. Timing uses no Xbox clock yet.
+- **Networking.** `source/net/NetSocket.cpp` has platform branches but no Xbox
+  branch. No TCP/UDP/DNS/broadcast integration, no relay or direct connection
+  path, and no TLS/HTTPS implementation with certificate and hostname checks.
+- **Live and cross-play.** No Xbox Live sign-in exists or should be added.
+  No LCEReborn Live authentication, token storage, presence, friends,
+  invitations, voice, matchmaking, relay or cross-play session has been
+  implemented or tested on Xbox 360.
+
+## Broken or incomplete integration
+
+- `Xbox360Platform.*` and `Xbox360Services.hpp` are disconnected from all
+  game call sites. Mapping them to `C4JRender`, `C_4JInput`, `C4JStorage`,
+  `FileApi`/`FileSystem`, `C4JThread`/events, `NetSocket`/`NetLink` and the
+  game sound engine has not started.
+- The smoke Makefile uses `XENON_ABI=1` and `XDK_LIBS=xapilib,libcmt`, but
+  this branch has never linked or executed it with a real XDK. A marker file
+  check is not compatibility validation.
+- The top-level `CMakeLists.txt` hard-codes `LCE_PLATFORM_PC` and desktop
+  dependencies. It must not be reused directly for Xbox.
+- Many shared game files include PC or Wii U headers under platform guards,
+  and some legacy engine code still names Xbox-era PIX/XUser/XPARTY symbols.
+  `source/game/core/PIXNamedEvents.cpp` provides no-op stubs for
+  `XUserGetSigninInfo`, `XPartyGetUserList` and related calls. These are not
+  services to connect to; the port must keep them disabled or replace them
+  with local homebrew profile behavior. Existing asset/UI strings that mention
+  Xbox are legacy content names, not network services.
+- No port file contains an Xbox Live API call, Microsoft account endpoint or
+  Microsoft-operated service URL. The removed workflow and prep script were
+  the only port-side references to external SDK acquisition URLs. The Live
+  functionality must use the project's own documented API/relay
+  infrastructure only.
+
+## Build blockers
+
+1. **Missing toolchain and legal SDK.** This workspace has no OXDK checkout,
+   no patched Xenon LLVM, no extracted XDK and no hardware/devkit. The smoke
+   and game builds cannot be compiled, linked, inspected as XEX2 or executed.
+2. **Unverified SDK compatibility.** OXDK's layout and Makefile requirements
+   are documented, but no SDK version is proven compatible by an actual
+   `doctor`, ABI, D3D9 or XEX test here.
+3. **Unverified extraction.** The old installer hash and offsets could not be
+   checked against the installer. Extraction has been disabled instead of
+   keeping an unverifiable path.
+4. **No Xbox platform classes.** Platform selection cannot compile shared game
+   code until the concrete Xbox classes exist.
+5. **No Xenon-compatible shaders/assets.** The game renderer needs a native
+   shader pipeline and verified resource formats; PC/Wii U shader binaries
+   are not interchangeable.
+6. **Runtime audit incomplete.** C++ exceptions are globally unavailable under
+   OXDK, standard threads/mutexes are disabled and 167 standard threading call
+   sites still need replacement or exclusion. Large aggregate ABI calls and
+   bitfield layouts need OXDK ABI checks.
+7. **No third-party layout for Xbox.** The root build expects Boost, zlib,
+   libpng and other PC staging. An Xbox dependency plan must identify only
+   legal, Xenon-buildable sources needed by selected game units.
+8. **No hardware/emulator verification.** Even a linked XEX would still need
+   XEX structural checks, emulator checks where valid, and real console tests.
+
+## Test status
+
+| Check | Result |
+| --- | --- |
+| `python3 tools/tests/run_xbox360_portable_tests.py` | Passed on host (`c++`) before and after platform-seam changes |
+| Host C syntax check of smoke `main.c` | Passed |
+| Shell syntax checks of Xbox scripts | Passed |
+| `python3 tools/xbox360/game_build.py list` | Passed; wrote 2,866 source entries (2,845 game, 12 vendor, 8 net, 1 platform) |
+| CMake configure (4.5.2) with local OXDK and marker-only fake XDK | Passed for target generation; not a build test |
+| `xbox360_game_plan` target | Passed; wrote the 2,866-entry plan |
+| `xbox360_game` target | Stopped at preflight with 27 real blockers (13 missing platform modules, 7 missing third-party directories, 7 active PC/Wii U includes); OXDK was not invoked |
+| Missing-XDK configure diagnostic | Failed as intended with the clear `XDK_DIR` message |
+| OXDK `doctor` / ABI sample / D3D9 sample / smoke build | Not run; patched LLVM and real SDK absent |
+| Real game compile/link, XEX2 validation, emulator or console run | Not run; not implemented |
+| PC/Wii U/Switch builds | Not rerun; changes are isolated to Xbox wrappers and docs/scripts; PC/Wii U paths should be unchanged |
+
+## Recommended implementation order
+
+1. Keep Stage 1 security cleanup complete: no automatic SDK download or
+   unverified extraction; use a local XDK supplied by the developer.
+2. Implement explicit Xbox source/dependency selection and a real game CMake
+   target, with fail-fast diagnostics for missing OXDK/LLVM/XDK and a source
+   audit that rejects SDL/PC/Wii U backends.
+3. Add the concrete Xbox platform seam classes and native entry point, then
+   compile a minimal game-core subset with clear unsupported-feature errors.
+4. Implement D3D9/Xenos device creation, clear, triangle, texture and states,
+   then adapt the `C4JRender` contract and native shaders.
+5. Add XInput polling and map it to `C_4JInput`.
+6. Add native audio output and the game sound path.
+7. Add filesystem/storage/profile support with atomic save replacement and
+   preserved world format.
+8. Replace unsupported threading/atomics/exceptions and audit ABI boundaries.
+9. Implement sockets, DNS, HTTPS/TLS with certificate verification, then
+   LCEReborn Live authentication, social, relay and cross-play against PC or
+   Wii U.
+10. Verify with OXDK ABI/D3D samples, XEX2 checks and real hardware. Do not
+    claim a completion level beyond what was actually executed.
+
+## Homebrew boundary
+
+Online features are optional. This port must not call Xbox Live, use a
+consumer Microsoft account, use Microsoft-operated relays or contact
+Microsoft service endpoints. The existing legacy `XUserGetSigninInfo` and
+`XPartyGetUserList` stubs in `source/game/core/PIXNamedEvents.cpp` must not
+be connected to any service. LCEReborn Live networking, when implemented, must
+use the project's own compatible API and community-operated relay
+infrastructure, with local homebrew profiles for local play.
