@@ -103,7 +103,8 @@ jobs:
           export OXDK_XBOX360_XDK="$XDK_DIR"
           export OXDK_LLVM
           build_dir="$GITHUB_WORKSPACE/build/xbox360-modules"
-          make -C "$GITHUB_WORKSPACE/source/platform/xbox360/modules_test" \
+          mkdir -p "$build_dir"
+          if ! make -C "$GITHUB_WORKSPACE/source/platform/xbox360/modules_test" \
             OXDK_DIR="$OXDK_DIR" \
             XDK_DIR="$XDK_DIR" \
             OXDK_LLVM="$OXDK_LLVM" \
@@ -111,7 +112,12 @@ jobs:
             OXDK360_LIBCXX=1 \
             OXDK360_MS_BITFIELDS=1 \
             XENON_ABI=1 \
-            OUTPUT_DIR="$build_dir"
+            OUTPUT_DIR="$build_dir" 2>&1 | tee /tmp/modules-build.log; then
+            tail -n 40 /tmp/modules-build.log | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            exit 1
+          fi
           test -s "$build_dir/default.xex"
 
       - name: Build smoke XEX
