@@ -76,7 +76,7 @@ jobs:
           while IFS= read -r header; do
             ln -sf "$(basename "$header")" "$(dirname "$header")/PPCIntrinsics.h"
           done < <(find "$sdk" -type f -iname 'ppcintrinsics.h')
-          test -n "$(find "$sdk" -type f -name 'PPCIntrinsics.h' -print -quit)"
+          test -n "$(find "$sdk" -name 'PPCIntrinsics.h' -print -quit)"
 
       - name: Restore patched LLVM compiler cache
         id: llvm-cache
