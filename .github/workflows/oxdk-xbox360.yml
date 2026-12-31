@@ -132,9 +132,14 @@ jobs:
             OXDK360_MS_BITFIELDS=1 \
             XENON_ABI=1 \
             OUTPUT_DIR="$build_dir" 2>&1 | tee /tmp/modules-build.log; then
-            tail -n 100 /tmp/modules-build.log | while IFS= read -r line; do
-              printf '::error::%s\n' "$line"
-            done
+            errors=$(grep -E 'error:|undefined symbol|ld\.lld:' /tmp/modules-build.log | head -n 60 | sed -e 's/%/%25/g' -e 's/\r$//' || true)
+            if [ -n "$errors" ]; then
+              printf '::error::%s\n' "$(printf '%s\n' "$errors" | awk '{printf "%s%%0A", $0}')"
+            else
+              tail -n 20 /tmp/modules-build.log | while IFS= read -r line; do
+                printf '::error::%s\n' "${line//%/%25}"
+              done
+            fi
             exit 1
           fi
           test -s "$build_dir/default.xex"
