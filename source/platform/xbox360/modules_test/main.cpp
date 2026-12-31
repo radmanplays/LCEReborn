@@ -11,6 +11,9 @@
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
 
+class C4JStorage;
+C4JStorage* gStorage = NULL;
+
 namespace
 {
 int ModuleDone(void*)
@@ -53,6 +56,9 @@ int main()
     xbox360::XboxFileSystemService files;
     files.Initialize();
     files.Shutdown();
+
+    const unsigned int attributes = LceXboxGetFileAttributesA("xbox360-module-test-missing");
+    (void)attributes;
 
     SetThreadName(0, "main");
     return exitCode == 3 && GetLastFileErrorCodeForViewer() != 0xFFFFFFFFu ? 0 : 1;

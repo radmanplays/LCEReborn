@@ -55,6 +55,8 @@ def main() -> int:
                 ROOT / "source/platform/xbox360/Xbox360Input.cpp",
                 ROOT / "source/platform/xbox360/Xbox360Graphics.cpp",
                 ROOT / "source/platform/xbox360/Xbox360FileSystem.cpp",
+                ROOT / "source/platform/xbox360/FileApi.cpp",
+                ROOT / "source/platform/xbox360/FileSystem.cpp",
                 ROOT / "source/platform/xbox360/Xbox360Platform.cpp",
                 ROOT / "tools/tests/xbox360_modules_test.cpp",
             ],

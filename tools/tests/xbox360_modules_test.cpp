@@ -16,6 +16,12 @@
 #include <d3d9.h>
 #include <xinputdefs.h>
 
+#define LCE_XBOX_FILEAPI_NO_ALIASES 1
+#include "platform/xbox360/FileApi.hpp"
+#include "platform/xbox360/FileSystem.hpp"
+
+C4JStorage* gStorage = NULL;
+
 long InterlockedCompareExchangeRelease(volatile long* destination, long exchange, long comparand);
 long long InterlockedCompareExchangeRelease64(volatile long long* destination, long long exchange, long long comparand);
 
@@ -223,6 +229,103 @@ void TestGraphicsService()
     fake_d3d9::CreateResult() = 0;
 }
 
+void TestFileApiWrappers()
+{
+    char root[] = "/tmp/lce-xbox360-api-XXXXXX";
+    assert(mkdtemp(root) != NULL);
+
+    char nested[512];
+    char file[512];
+    char renamed[512];
+    char inside[512];
+    snprintf(nested, sizeof(nested), "%s/saves/nested", root);
+    snprintf(file, sizeof(file), "%s/saves/world.bin", root);
+    snprintf(renamed, sizeof(renamed), "%s/saves/world-old.bin", root);
+    snprintf(inside, sizeof(inside), "%s/saves/nested/inside.txt", root);
+
+    assert(XboxCreateDirectories(nested));
+    assert((LceXboxGetFileAttributesA(nested) & FILE_ATTRIBUTE_DIRECTORY) != 0);
+    assert(LceXboxGetFileAttributesA(file) == INVALID_FILE_ATTRIBUTES);
+
+    int handle = LceXboxCreateFileA(file, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    assert(handle != INVALID_HANDLE_VALUE);
+    const char payload[] = "hello world";
+    unsigned int written = 0;
+    assert(LceXboxWriteFile(handle, payload, sizeof(payload) - 1, &written, NULL) == 1);
+    assert(written == sizeof(payload) - 1);
+    LceXboxCloseHandle(handle);
+
+    handle = LceXboxCreateFileA(file, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    assert(handle != INVALID_HANDLE_VALUE);
+    const char suffix[] = "!";
+    assert(LceXboxWriteFile(handle, suffix, 1, &written, NULL) == 1 && written == 1);
+    LceXboxCloseHandle(handle);
+
+    handle = LceXboxCreateFileA(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    assert(handle != INVALID_HANDLE_VALUE);
+    unsigned int high = 0;
+    assert(LceXboxGetFileSize(handle, &high) == sizeof(payload));
+    assert(high == 0);
+    char buffer[32];
+    memset(buffer, 0, sizeof(buffer));
+    unsigned int read = 0;
+    assert(LceXboxReadFile(handle, buffer, 5, &read, NULL) == 1 && read == 5);
+    assert(strcmp(buffer, "hello") == 0);
+    assert(LceXboxSetFilePointer(handle, 6, NULL, FILE_BEGIN) == 6);
+    memset(buffer, 0, sizeof(buffer));
+    assert(LceXboxReadFile(handle, buffer, sizeof(buffer) - 1, &read, NULL) == 1 && read == 6);
+    assert(strcmp(buffer, "world!") == 0);
+    LceXboxCloseHandle(handle);
+    assert(LceXboxGetFileAttributesA(file) == FILE_ATTRIBUTE_NORMAL);
+
+    handle = LceXboxCreateFileA(inside, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    assert(handle != INVALID_HANDLE_VALUE);
+    LceXboxCloseHandle(handle);
+
+    int directory = 0;
+    assert(LceXboxOpenDir(nested, &directory) == 1);
+    FSDirEntry entry;
+    bool foundInside = false;
+    while (LceXboxReadDir(&directory, &entry))
+    {
+        if (strcmp(entry.name, "inside.txt") == 0)
+        {
+            foundInside = !entry.isDirectory && entry.size == 0;
+            break;
+        }
+    }
+    assert(foundInside);
+    assert(LceXboxCloseDir(&directory) == 1);
+
+    _WIN32_FIND_DATAA findData;
+    const int findHandle = LceXboxFindFirstFileA(file, &findData);
+    assert(findHandle != INVALID_HANDLE_VALUE);
+    assert(strcmp(findData.cFileName, "world.bin") == 0);
+    LceXboxCloseHandle(findHandle);
+
+    assert(XboxRename(file, renamed));
+    assert(LceXboxGetFileAttributesA(file) == INVALID_FILE_ATTRIBUTES);
+    assert(LceXboxGetFileAttributesA(renamed) == FILE_ATTRIBUTE_NORMAL);
+    assert(LceXboxMoveFileA(renamed, file) == 1);
+    assert(LceXboxGetFileAttributesA(file) == FILE_ATTRIBUTE_NORMAL);
+
+    void* block = LceXboxVirtualAlloc(NULL, 4096, 0x2000, 4);
+    assert(block != NULL);
+    assert(LceXboxVirtualAlloc(block, 4096, 0x1000, 4) == block);
+    assert(LceXboxVirtualFree(block, 4096, 0x8000) == 1);
+
+    assert(XboxRemoveAll(nested));
+    assert(LceXboxGetFileAttributesA(nested) == INVALID_FILE_ATTRIBUTES);
+    assert(LceXboxDeleteFileA(file) == 1);
+    assert(LceXboxDeleteFileA(file) == 0);
+    assert(XboxRemoveAll(file));
+
+    char saves[512];
+    snprintf(saves, sizeof(saves), "%s/saves", root);
+    assert(rmdir(saves) == 0);
+    assert(rmdir(root) == 0);
+}
+
 void TestFileSystemService()
 {
     char root[] = "/tmp/lce-xbox360-fs-XXXXXX";
@@ -289,6 +392,7 @@ int main()
     TestInputService();
     TestGraphicsService();
     TestFileSystemService();
+    TestFileApiWrappers();
     puts("Xbox 360 platform module tests passed.");
     return 0;
 }

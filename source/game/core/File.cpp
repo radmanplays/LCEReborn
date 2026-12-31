@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 
+#if !LCE_PLATFORM_XBOX360
 struct _WIN32_FIND_DATAA
 {
     unsigned int dwFileAttributes;
@@ -19,6 +20,7 @@ struct _WIN32_FIND_DATAA
     char cFileName[260];
     char cAlternateFileName[14];
 };
+#endif
 
 char* wstringtofilename(const std::wstring& path, char (&filename)[256]);
 std::wstring filenametowstring(const char* filename);
@@ -303,6 +305,7 @@ File File::parentDir()
     return File(mPath.substr(0, separator));
 }
 
+#if !LCE_PLATFORM_XBOX360
 int DeleteFileA(const char*)
 {
     return 0;
@@ -322,3 +325,4 @@ int MoveFileA(const char*, const char*)
 {
     return 0;
 }
+#endif

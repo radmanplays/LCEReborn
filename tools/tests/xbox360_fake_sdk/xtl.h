@@ -10,10 +10,14 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <dirent.h>
 #include <mutex>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #define WINAPI
@@ -27,10 +31,17 @@
 #define STILL_ACTIVE 259
 #define INVALID_HANDLE_VALUE ((HANDLE)(long)-1)
 #define INVALID_FILE_SIZE 0xFFFFFFFFu
+#define INVALID_SET_FILE_POINTER 0xFFFFFFFFu
+#define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFu
 #define GENERIC_READ 0x80000000u
 #define GENERIC_WRITE 0x40000000u
 #define FILE_SHARE_READ 1u
 #define FILE_ATTRIBUTE_NORMAL 0x80u
+#define FILE_ATTRIBUTE_DIRECTORY 0x10u
+#define FILE_FLAG_SEQUENTIAL_SCAN 0x08000000u
+#define FILE_BEGIN 0u
+#define FILE_CURRENT 1u
+#define FILE_END 2u
 #define CREATE_NEW 1u
 #define CREATE_ALWAYS 2u
 #define OPEN_EXISTING 3u
@@ -46,6 +57,7 @@
 #define ERROR_ALREADY_EXISTS 183L
 
 typedef unsigned int DWORD;
+typedef unsigned long SIZE_T;
 typedef int LONG;
 typedef int BOOL;
 typedef unsigned short WORD;
@@ -87,6 +99,20 @@ struct _SYSTEMTIME
 };
 typedef _SYSTEMTIME SYSTEMTIME;
 
+struct WIN32_FIND_DATAA
+{
+    DWORD dwFileAttributes;
+    _FILETIME ftCreationTime;
+    _FILETIME ftLastAccessTime;
+    _FILETIME ftLastWriteTime;
+    DWORD nFileSizeHigh;
+    DWORD nFileSizeLow;
+    DWORD dwReserved0;
+    DWORD dwReserved1;
+    char cFileName[260];
+    char cAlternateFileName[14];
+};
+
 namespace fake_xtl
 {
 inline std::mutex& Mutex()
@@ -115,9 +141,24 @@ inline DWORD NextThreadId()
 
 struct FakeHandle
 {
-    FakeHandle(bool eventHandle = false, bool fileHandle = false) : isEvent(eventHandle), isFile(fileHandle) {}
+    FakeHandle(bool eventHandle = false, bool fileHandle = false, bool findHandle = false)
+        : isEvent(eventHandle), isFile(fileHandle), isFind(findHandle)
+    {
+    }
     bool isEvent;
     bool isFile;
+    bool isFind;
+};
+
+struct FakeFind : FakeHandle
+{
+    explicit FakeFind(DIR* directory, const char* directoryPath) : FakeHandle(false, false, true), dir(directory)
+    {
+        strncpy(path, directoryPath, sizeof(path) - 1);
+        path[sizeof(path) - 1] = '\0';
+    }
+    DIR* dir;
+    char path[512];
 };
 
 struct FakeEvent : FakeHandle
@@ -260,6 +301,14 @@ inline BOOL CloseHandle(HANDLE handle)
         if (file->file != NULL)
             fclose(file->file);
         delete file;
+        return TRUE;
+    }
+    if (base->isFind)
+    {
+        fake_xtl::FakeFind* find = static_cast<fake_xtl::FakeFind*>(base);
+        if (find->dir != NULL)
+            closedir(find->dir);
+        delete find;
         return TRUE;
     }
     if (base->isEvent)
@@ -430,6 +479,8 @@ inline HANDLE CreateFileA(const char* fileName, DWORD desiredAccess, DWORD, void
         mode = "wb";
     else if (creationDisposition == OPEN_EXISTING)
         mode = (read && write) ? "r+b" : (write ? "wb" : "rb");
+    else if (creationDisposition == OPEN_ALWAYS)
+        mode = (read && write) ? "r+b" : "ab";
     else
         mode = (read && write) ? "r+b" : "wb";
     FILE* file = fopen(fileName, mode);
@@ -490,6 +541,131 @@ inline BOOL FlushFileBuffers(HANDLE handle)
     return fflush(file) == 0 ? TRUE : FALSE;
 }
 
+inline bool FakeMatchName(const char* pattern, const char* name)
+{
+    if (pattern == NULL || pattern[0] == '\0' || strcmp(pattern, "*") == 0)
+        return true;
+    if (pattern[0] == '*')
+        return FakeMatchName(pattern + 1, name) || (name[0] != '\0' && FakeMatchName(pattern, name + 1));
+    if (pattern[0] == '?')
+        return name[0] != '\0' && FakeMatchName(pattern + 1, name + 1);
+    return name[0] != '\0' && pattern[0] == name[0] && FakeMatchName(pattern + 1, name + 1);
+}
+
+inline void FakeFillFindData(const char* directory, const char* name, WIN32_FIND_DATAA* data)
+{
+    memset(data, 0, sizeof(*data));
+    strncpy(data->cFileName, name, sizeof(data->cFileName) - 1);
+    char full[1024];
+    snprintf(full, sizeof(full), "%s/%s", directory, name);
+    struct stat info;
+    if (stat(full, &info) == 0)
+    {
+        data->dwFileAttributes = S_ISDIR(info.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
+        data->nFileSizeLow = static_cast<DWORD>(info.st_size);
+        data->nFileSizeHigh = static_cast<DWORD>(static_cast<unsigned long long>(info.st_size) >> 32);
+    }
+    else
+    {
+        data->dwFileAttributes = FILE_ATTRIBUTE_NORMAL;
+    }
+}
+
+inline HANDLE FindFirstFileA(const char* pattern, WIN32_FIND_DATAA* data)
+{
+    fake_xtl::SetLastError(0);
+    if (pattern == NULL || data == NULL)
+    {
+        fake_xtl::SetLastError(ERROR_PATH_NOT_FOUND);
+        return INVALID_HANDLE_VALUE;
+    }
+    const char* slash = strrchr(pattern, '/');
+    const char* backslash = strrchr(pattern, '\\');
+    if (backslash != NULL && (slash == NULL || backslash > slash))
+        slash = backslash;
+    char directory[512];
+    if (slash == NULL)
+        strcpy(directory, ".");
+    else if (slash == pattern)
+        strcpy(directory, "/");
+    else
+    {
+        const size_t length = static_cast<size_t>(slash - pattern);
+        if (length >= sizeof(directory))
+        {
+            fake_xtl::SetLastError(ERROR_PATH_NOT_FOUND);
+            return INVALID_HANDLE_VALUE;
+        }
+        memcpy(directory, pattern, length);
+        directory[length] = '\0';
+    }
+    DIR* dir = opendir(directory);
+    if (dir == NULL)
+    {
+        fake_xtl::SetLastError(errno == ENOENT ? ERROR_FILE_NOT_FOUND : ERROR_PATH_NOT_FOUND);
+        return INVALID_HANDLE_VALUE;
+    }
+    const char* mask = slash == NULL ? pattern : slash + 1;
+    struct dirent* entry = NULL;
+    do
+    {
+        entry = readdir(dir);
+    } while (entry != NULL && !FakeMatchName(mask, entry->d_name));
+    if (entry == NULL)
+    {
+        closedir(dir);
+        fake_xtl::SetLastError(ERROR_FILE_NOT_FOUND);
+        return INVALID_HANDLE_VALUE;
+    }
+    FakeFillFindData(directory, entry->d_name, data);
+    return new fake_xtl::FakeFind(dir, directory);
+}
+
+inline BOOL FindNextFileA(HANDLE handle, WIN32_FIND_DATAA* data)
+{
+    if (handle == NULL || data == NULL || !static_cast<fake_xtl::FakeHandle*>(handle)->isFind)
+        return FALSE;
+    fake_xtl::FakeFind* find = static_cast<fake_xtl::FakeFind*>(static_cast<fake_xtl::FakeHandle*>(handle));
+    struct dirent* entry = readdir(find->dir);
+    if (entry == NULL)
+        return FALSE;
+    FakeFillFindData(find->path, entry->d_name, data);
+    return TRUE;
+}
+
+inline DWORD GetFileAttributesA(const char* path)
+{
+    fake_xtl::SetLastError(0);
+    struct stat info;
+    if (path == NULL || stat(path, &info) != 0)
+    {
+        fake_xtl::SetLastError(errno == ENOENT ? ERROR_FILE_NOT_FOUND : ERROR_PATH_NOT_FOUND);
+        return INVALID_FILE_ATTRIBUTES;
+    }
+    return S_ISDIR(info.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
+}
+
+inline DWORD SetFilePointer(HANDLE handle, LONG distance, LONG* high, DWORD moveMethod)
+{
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE || !static_cast<fake_xtl::FakeHandle*>(handle)->isFile)
+        return INVALID_SET_FILE_POINTER;
+    FILE* file = static_cast<fake_xtl::FakeFile*>(static_cast<fake_xtl::FakeHandle*>(handle))->file;
+    long long offset = distance;
+    if (high != NULL)
+        offset += static_cast<long long>(*high) << 32;
+    int origin = SEEK_SET;
+    if (moveMethod == FILE_CURRENT)
+        origin = SEEK_CUR;
+    else if (moveMethod == FILE_END)
+        origin = SEEK_END;
+    if (fseeko(file, static_cast<off_t>(offset), origin) != 0)
+        return INVALID_SET_FILE_POINTER;
+    const long long position = ftello(file);
+    if (high != NULL)
+        *high = static_cast<LONG>(static_cast<unsigned long long>(position) >> 32);
+    return static_cast<DWORD>(position);
+}
+
 inline BOOL DeleteFileA(const char* path)
 {
     fake_xtl::SetLastError(0);
@@ -524,6 +700,31 @@ inline BOOL CreateDirectoryA(const char* path, void*)
     }
     fake_xtl::SetLastError(errno == ENOENT ? ERROR_PATH_NOT_FOUND : ERROR_FILE_NOT_FOUND);
     return FALSE;
+}
+
+inline BOOL RemoveDirectoryA(const char* path)
+{
+    fake_xtl::SetLastError(0);
+    if (path != NULL && rmdir(path) == 0)
+        return TRUE;
+    fake_xtl::SetLastError(errno == ENOENT ? ERROR_FILE_NOT_FOUND : ERROR_PATH_NOT_FOUND);
+    return FALSE;
+}
+
+inline void* VirtualAlloc(void* address, SIZE_T size, DWORD allocationType, DWORD)
+{
+    if (address != NULL)
+        return address;
+    if ((allocationType & 0x3000u) == 0)
+        return NULL;
+    return calloc(1, size == 0 ? 1 : size);
+}
+
+inline BOOL VirtualFree(void* address, SIZE_T, DWORD freeType)
+{
+    if (address != NULL && (freeType & 0x8000u) != 0)
+        free(address);
+    return TRUE;
 }
 
 inline long InterlockedCompareExchangeRelease(volatile long* destination, long exchange, long comparand)
