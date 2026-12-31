@@ -73,14 +73,40 @@ Updated: 2026-12-31
   modes, timeouts, event-array waits, thread completion/exit codes and
   critical sections. This is host logic testing, not an XDK compile.
 
+## Stage 4 (platform services, source-plan tests and docs repair)
+
+- Fixed the stale source-plan command in `docs/xbox360/BUILDING.md`; it now
+  names `tools/xbox360/game_build.py`.
+- Added `tools/tests/test_xbox360_game_build.py` (9 host tests) for source
+  listing, preflight (missing platform module, missing third-party directory,
+  forbidden includes, local include following) and staging (symlinks, marker,
+  Makefile, replacement refusal, outside-tree rejection). The portable test
+  runner now runs it.
+- Kept the concrete `PlatformTiming` and `Runtime` modules from Stage 3 as
+  the Xbox timing/runtime layer: `<xtl.h>` clocks and Win32 runtime calls,
+  `GetLastFileErrorCodeForViewer`, `SetThreadName` and the interlocked
+  helpers. The host module test covers the runtime helpers.
+- Added `XboxInputService` (`Xbox360Input.*`): polls four controllers with
+  `XInputGetState` and maps buttons, sticks and triggers through the existing
+  `ControllerStateMapper`.
+- Added `XboxGraphicsService` (`XboxGraphics.*`): creates a 640x480 D3D9
+  device with `Direct3D_CreateDevice`, clears in `BeginFrame` with
+  `D3DDevice_Clear`, presents with `D3DDevice_Present` and releases with
+  `D3DDevice_Release`.
+- Extended the host fake SDK (`<xinputdefs.h>`, `<d3d9.h>`) and the module
+  test. This is host logic testing only; the new services were not compiled
+  with the real XDK and are not wired into the game or
+  `C_4JInput`/`C4JRender`.
+
 ## Verification in this environment
 
-- `python3 tools/tests/run_xbox360_portable_tests.py` passes: the existing
-  platform tests and the new thread/event/runtime module tests both run.
+- `python3 tools/tests/run_xbox360_portable_tests.py` passes: the platform
+  tests, the Xbox platform module tests (thread, event, runtime, input,
+  graphics clear/present) and 9 source-plan preflight/staging tests run.
 - Host syntax checks and shell syntax checks pass for the changed smoke and
   script files.
-- `python3 tools/xbox360/game_build.py list` writes the 2,871-entry plan
-  (2,845 game, 12 vendor, 8 net, 6 platform).
+- `python3 tools/xbox360/game_build.py list` writes the 2,873-entry plan
+  (2,845 game, 12 vendor, 8 net, 8 platform).
 - `python3 tools/xbox360/game_build.py preflight` now reports 21 blockers
   (7 missing platform modules, 7 missing third-party directories, 7 active
   PC/Wii U includes). Earlier it reported 27.
@@ -93,10 +119,11 @@ Updated: 2026-12-31
 
 ## Blockers and unverified work
 
-- The thread, event, critical-section and runtime-helper modules exist, but
-  the entry point, D3D9 renderer, shaders, audio, XInput polling,
-  storage/profiles, filesystem, sockets and TLS/Live adapters remain
-  unimplemented. The new modules are untested against the real XDK.
+- The thread, event, critical-section, runtime-helper, XInput polling and
+  D3D9 clear/present modules exist, but the entry point, `C4JRender` game
+  renderer, shaders, audio, storage/profiles, filesystem, sockets and
+  TLS/Live adapters remain unimplemented. The new modules are untested
+  against the real XDK and are not wired into the game.
 - The engine still selects PC or Wii U concrete classes in shared headers and
   contains unguarded PC/Wii U/switch includes. About 167 standard threading
   call sites, exception usage and Xenon ABI/bitfield boundaries need an audit.
@@ -107,13 +134,13 @@ Updated: 2026-12-31
 
 ## Next actions
 
-1. Add the filesystem/file-API and runtime/storage headers, then compile the
-   new Xbox modules and a small game-core subset with OXDK on the GitHub
-   Actions runner or a local legal XDK.
-2. Implement the native entry point and D3D9 clear/triangle path behind
-   `C4JRender`; validate with OXDK's `abitest` and `d3dclear` samples.
-3. Guard the seven remaining active PC/Wii U includes and add the seven
-   missing platform modules before enabling full game compilation.
+1. Compile the new Xbox modules and a small game-core subset with OXDK on a
+   runner or local setup with a legal XDK; add the native entry point.
+2. Wire XInput into `C4JInput` and D3D9 clear/triangle into `C4JRender`;
+   validate with OXDK's `abitest` and `d3dclear` samples.
+3. Add filesystem/file-API and storage/profile modules, guard the seven
+   remaining active PC/Wii U includes and add the seven missing platform
+   modules before enabling full game compilation.
 
 No console behavior, valid XEX output, completed port feature or multiplayer
 compatibility is claimed.

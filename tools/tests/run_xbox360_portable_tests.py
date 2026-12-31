@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 
@@ -51,9 +52,17 @@ def main() -> int:
                 ROOT / "source/platform/xbox360/C4JThreadImpl.cpp",
                 ROOT / "source/platform/xbox360/CriticalSection.cpp",
                 ROOT / "source/platform/xbox360/Runtime.cpp",
+                ROOT / "source/platform/xbox360/Xbox360Input.cpp",
+                ROOT / "source/platform/xbox360/Xbox360Graphics.cpp",
+                ROOT / "source/platform/xbox360/Xbox360Platform.cpp",
                 ROOT / "tools/tests/xbox360_modules_test.cpp",
             ],
         )
+
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools/tests/test_xbox360_game_build.py")],
+        check=True,
+    )
     return 0
 
 

@@ -94,13 +94,18 @@ python3 tools/tests/run_xbox360_portable_tests.py
 ```
 
 These tests cover controller normalization, connect/disconnect transitions,
-subsystem ordering/rollback and invalid configuration. They run on the host
-and do not compile against OXDK or validate native Xbox 360 APIs.
+subsystem ordering/rollback and invalid configuration, the Xbox thread and
+event modules against a fake `<xtl.h>`, and the source-plan preflight and
+staging tool. They run on the host and do not compile against OXDK or
+validate native Xbox 360 APIs.
 
 The source-plan check can run without an SDK:
 
 ```sh
-python3 tools/xbox360/check_game_sources.py
+python3 tools/xbox360/game_build.py list --output build/xbox360-game-sources.txt
+python3 tools/xbox360/game_build.py preflight \
+  --sources build/xbox360-game-sources.txt \
+  --third-party build/third_party
 ```
 
 ## Verification status
@@ -108,9 +113,11 @@ python3 tools/xbox360/check_game_sources.py
 | Test | Status |
 | --- | --- |
 | OXDK ABI test | Not run; toolchain and XDK not available here |
-| Minimal XEX compile/link | Not run in this environment; toolchain and XDK absent |
+| Minimal XEX compile/link | Passed in GitHub Actions run 13 on the remote `feature/xbox360-oxdk-port` branch (commit `c98d3216`) using the cached SDK and patched LLVM. Not rerun locally; no emulator or console run |
+| Platform module host tests | Passed against fake `<xtl.h>`, `<xinputdefs.h>` and `<d3d9.h>`; not a real XDK build |
 | XEX boot on Xbox 360 | Not run; no console/development environment available |
 | Real game compile/link | Not run; target infrastructure only, platform classes missing |
-| Graphics, audio, controller, storage, networking and game initialization | Not implemented |
+| Graphics clear/present, XInput polling | Concrete Xbox services exist and pass host tests; not wired to the game and not compiled with the XDK |
+| Full graphics, audio, storage, networking and game initialization | Not implemented |
 | World load/save and Live multiplayer/cross-play | Not implemented or tested |
 | Existing PC/Wii U/Switch builds | Not rerun; Xbox changes are isolated |

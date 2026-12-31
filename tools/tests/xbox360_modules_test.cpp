@@ -3,10 +3,14 @@
 #include "platform/xbox360/C4JEventImpl.hpp"
 #include "platform/xbox360/C4JThreadImpl.hpp"
 #include "platform/xbox360/Runtime.hpp"
+#include "platform/xbox360/Xbox360Graphics.hpp"
+#include "platform/xbox360/Xbox360Input.hpp"
 
 #include <atomic>
 #include <assert.h>
 #include <stdio.h>
+#include <d3d9.h>
+#include <xinputdefs.h>
 
 long InterlockedCompareExchangeRelease(volatile long* destination, long exchange, long comparand);
 long long InterlockedCompareExchangeRelease64(volatile long long* destination, long long exchange, long long comparand);
@@ -147,6 +151,73 @@ void TestRuntimeHelpers()
     assert(wideValue == 7);
     assert(GetLastFileErrorCodeForViewer() == 0);
 }
+
+void TestInputService()
+{
+    fake_xinput::SetController(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    fake_xinput::SetController(1, 1, 0x1001, 0, 0, 0, 0, 0, 0);
+    fake_xinput::SetController(2, 1, 0, 32767, 0, 0, -32768, 255, 30);
+
+    xbox360::XboxInputService input;
+    xbox360::RawControllerState raw;
+    bool connected = true;
+    assert(input.PollController(0, raw, connected).status == xbox360::Status::NotInitialized);
+    assert(input.Initialize().Succeeded());
+    assert(input.Initialize().status == xbox360::Status::AlreadyInitialized);
+
+    assert(input.PollController(0, raw, connected).Succeeded());
+    assert(!connected && raw.buttons == 0);
+    assert(input.PollController(1, raw, connected).Succeeded());
+    assert(connected && raw.buttons == (xbox360::ButtonA | xbox360::ButtonDpadUp));
+    assert(input.PollController(2, raw, connected).Succeeded());
+    assert(connected && raw.leftX == 32767 && raw.rightY == -32768);
+    assert(raw.leftTrigger == 255 && raw.rightTrigger == 30);
+    assert(input.PollController(4, raw, connected).status == xbox360::Status::InvalidArgument);
+
+    xbox360::ControllerState state;
+    assert(input.PollState(1, state).Succeeded());
+    assert(state.connected && state.connectedThisFrame);
+    assert(state.leftTrigger == 0.0f && state.rightTrigger == 0.0f);
+    assert(input.PollState(0, state).Succeeded());
+    assert(!state.connected && !state.connectedThisFrame && !state.disconnectedThisFrame);
+    assert(input.PollState(4, state).status == xbox360::Status::InvalidArgument);
+
+    input.Shutdown();
+    assert(input.PollController(0, raw, connected).status == xbox360::Status::NotInitialized);
+    assert(input.Initialize().Succeeded());
+    input.Shutdown();
+}
+
+void TestGraphicsService()
+{
+    fake_d3d9::Reset();
+    xbox360::XboxGraphicsService graphics;
+    assert(graphics.BeginFrame().status == xbox360::Status::NotInitialized);
+    assert(graphics.Present().status == xbox360::Status::NotInitialized);
+    assert(graphics.Initialize().Succeeded());
+    assert(graphics.IsInitialized());
+    assert(fake_d3d9::CreateCount() == 1);
+    assert(graphics.Initialize().status == xbox360::Status::AlreadyInitialized);
+
+    graphics.SetClearColor(0xFF112233u);
+    assert(graphics.BeginFrame().Succeeded());
+    assert(fake_d3d9::ClearCount() == 1);
+    assert(fake_d3d9::LastClearFlags() == D3DCLEAR_TARGET);
+    assert(fake_d3d9::LastClearColor() == 0xFF112233u);
+    assert(graphics.Present().Succeeded());
+    assert(fake_d3d9::PresentCount() == 1);
+
+    graphics.Shutdown();
+    assert(!graphics.IsInitialized());
+    assert(fake_d3d9::ReleaseCount() == 1);
+    graphics.Shutdown();
+    assert(fake_d3d9::ReleaseCount() == 1);
+
+    fake_d3d9::CreateResult() = -1;
+    assert(graphics.Initialize().status == xbox360::Status::IoError);
+    assert(!graphics.IsInitialized());
+    fake_d3d9::CreateResult() = 0;
+}
 }
 
 int main()
@@ -157,6 +228,8 @@ int main()
     TestThreadLifecycle();
     TestCriticalSection();
     TestRuntimeHelpers();
-    puts("Xbox 360 thread, event and runtime module tests passed.");
+    TestInputService();
+    TestGraphicsService();
+    puts("Xbox 360 platform module tests passed.");
     return 0;
 }

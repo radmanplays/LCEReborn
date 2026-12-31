@@ -41,8 +41,10 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
 | Smoke title | `source/platform/xbox360/smoke/main.c`, `Makefile` | Prints one `DbgPrint` line, returns to firmware, uses `xapilib` and `libcmt`. No graphics, input, storage, audio or network. |
 | Controller model | `source/platform/xbox360/Xbox360Platform.{hpp,cpp}` | Converts a raw 4-slot controller state into normalized sticks, triggers, buttons and connect/disconnect transitions. This is host code, not XInput polling. |
 | Lifecycle model | `source/platform/xbox360/Xbox360Platform.{hpp,cpp}` | `PlatformRuntime` initializes eight abstract subsystems in order and rolls back on failure. It is not used by the game or by the smoke title. |
-| Service contracts | `source/platform/xbox360/Xbox360Services.hpp` | Abstract graphics, audio, input, filesystem, storage, memory, threading, TCP/UDP/HTTPS and clock interfaces. None has a native XDK implementation or an adapter to the game. |
-| Portable tests | `tools/tests/xbox360_portable_test.cpp`, `tools/tests/xbox360_modules_test.cpp`, `tools/tests/xbox360_fake_sdk/xtl.h` | Controller normalization and lifecycle tests, plus host tests of the Xbox event, event-array, thread, critical-section and runtime-helper modules against a fake `<xtl.h>`. |
+| Service contracts | `source/platform/xbox360/Xbox360Services.hpp` | Abstract graphics, audio, input, filesystem, storage, memory, threading, TCP/UDP/HTTPS and clock interfaces. Input polling and graphics clear/present now have concrete services (below); no service has an adapter to the game. |
+| XInput service | `source/platform/xbox360/Xbox360Input.{hpp,cpp}` | Concrete `InputService`: polls four controllers with `XInputGetState` and maps raw state and connect/disconnect transitions through `ControllerStateMapper`. Host-tested with fake XInput; not compiled with XDK and not wired to `C_4JInput`. |
+| D3D9 clear/present service | `source/platform/xbox360/Xbox360Graphics.{hpp,cpp}` | Concrete `GraphicsService`: creates a 640x480 D3D9 device, clears color in `BeginFrame`, presents and releases. Host-tested with fake D3D9; no triangle, texture, state or shader path; not wired to `C4JRender`. |
+| Portable tests | `tools/tests/xbox360_portable_test.cpp`, `tools/tests/xbox360_modules_test.cpp`, `tools/tests/xbox360_fake_sdk/`, `tools/tests/test_xbox360_game_build.py` | Controller normalization and lifecycle tests; host tests of event, thread, critical-section, runtime-helper, XInput and D3D9 clear/present modules against fake `<xtl.h>`, `<xinputdefs.h>` and `<d3d9.h>`; 9 source-plan preflight/staging tests. |
 | Thread/event/runtime modules | `source/platform/xbox360/C4JThreadImpl.*`, `C4JEventImpl.*`, `C4JEventArrayImpl.*`, `Runtime.*`, `CriticalSection.cpp`, `PlatformTiming.hpp`, `TLSStorage.hpp` | Concrete XDK Win32/XTL implementation: `CreateThread`, events, `WaitForMultipleObjects`, `XSetThreadProcessor`, TLS, `GetLastError`, critical sections. Not compiled with OXDK/XDK yet. |
 | Build scripts | `scripts/build-xbox360.{sh,ps1}`, `scripts/prepare-xbox360-sdk.sh` | Configure the standalone CMake wrapper; SDK path is supplied locally and validated. |
 
@@ -62,26 +64,30 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
   files, including PC/Wii U/switch paths that need guarded adapters.
 - **Renderer/shaders.** `C4JRender` has a large contract covering matrices,
   command buffers, textures, states, viewports, thumbnails, memory buckets and
-  D3D/2D drawing. PC OpenGL and Wii U GX2 backends cannot be reused. There is
-  no D3D9 device, swap chain/present, state translation, vertex/index buffer,
-  texture or shader path. PC shaders and Wii U shader data are not Xenon
+  D3D/2D drawing. PC OpenGL and Wii U GX2 backends cannot be reused. A
+  clear/present service creates a D3D9 device, but there is no state
+  translation, vertex/index buffer, triangle, texture or shader path, and it
+  is not wired to `C4JRender`. PC shaders and Wii U shader data are not Xenon
   shaders.
-- **Input.** No XInput/XDK controller polling, four-player assignment,
-  connection callback, trigger/stick mapping into `C_4JInput`, keyboard/text
-  entry, or split-screen profile mapping. Only normalization math exists.
+- **Input.** A host-tested `XInputGetState` polling service exists, but there
+  is no mapping into `C_4JInput`, four-player assignment, connection callback,
+  keyboard/text entry, or split-screen profile mapping.
 - **Audio.** No native audio device, mixer, voice decoder or sound-bank
   integration. The PC SDL/Opus/RNNoise audio stack is not an Xbox dependency.
 - **Filesystem and saves.** No Xbox file API, mount/path mapping, directory
   enumeration, storage-device discovery, XContent/profile domain, safe atomic
   save replacement, save metadata/thumbnail support or DLC/pack access.
   `C4JStorage` remains selected to PC or Wii U only.
-- **Threads, events and atomics.** No Xbox implementation of `C4JThread`,
-  `C4JEvent*`, critical sections or TLS. The shared tree has about 167 uses of
-  `std::thread`, `std::mutex`, `std::condition_variable` or `std::atomic`.
-  OXDK documents that its libc++ configuration disables standard threading;
-  XDK thread primitives must replace the unsupported uses.
+- **Threads, events and atomics.** Xbox modules for `C4JThread`, `C4JEvent*`,
+  critical sections, TLS and runtime helpers exist (not compiled with the
+  real XDK). The shared tree still has about 167 uses of `std::thread`,
+  `std::mutex`, `std::condition_variable` or `std::atomic`. OXDK documents
+  that its libc++ configuration disables standard threading; XDK thread
+  primitives must replace the unsupported uses.
 - **Memory and timing.** No Xenon heap/alignment policy or bounded memory
-  plan. Wii U MEM1/MEM2 concepts do not apply. Timing uses no Xbox clock yet.
+  plan. Wii U MEM1/MEM2 concepts do not apply. Timing uses the XDK clock
+  declarations in `PlatformTiming.hpp`; no console or emulator timing test
+  has run.
 - **Networking.** `source/net/NetSocket.cpp` has platform branches but no Xbox
   branch. No TCP/UDP/DNS/broadcast integration, no relay or direct connection
   path, and no TLS/HTTPS implementation with certificate and hostname checks.
@@ -144,12 +150,13 @@ service tests and documentation. It does not contain a playable Xbox 360 port.
 
 | Check | Result |
 | --- | --- |
-| `python3 tools/tests/run_xbox360_portable_tests.py` | Passed on host (`c++`), including the new thread/event/runtime module tests against a fake `<xtl.h>` |
+| `python3 tools/tests/run_xbox360_portable_tests.py` | Passed on host (`c++`): platform tests, Xbox platform module tests against fake `<xtl.h>`/`<xinputdefs.h>`/`<d3d9.h>`, and 9 source-plan tests |
+| `python3 tools/tests/test_xbox360_game_build.py` | Passed; 9 tests cover source listing, preflight blockers and staging behavior |
 | Host C syntax check of smoke `main.c` | Passed |
 | Shell syntax checks of Xbox scripts | Passed |
-| `python3 tools/xbox360/game_build.py list` | Passed; wrote 2,871 source entries (2,845 game, 12 vendor, 8 net, 6 platform) |
+| `python3 tools/xbox360/game_build.py list` | Passed; wrote 2,873 source entries (2,845 game, 12 vendor, 8 net, 8 platform) |
 | CMake configure (4.5.2) with local OXDK and marker-only fake XDK | Passed for target generation; not a build test |
-| `xbox360_game_plan` target | Passed; wrote the 2,866-entry plan |
+| `xbox360_game_plan` target | Passed earlier; it now uses the same 2,873-entry source plan |
 | `xbox360_game` target / preflight | Stopped at preflight with 21 real blockers (7 missing platform modules, 7 missing third-party directories, 7 active PC/Wii U includes); OXDK was not invoked |
 | Missing-XDK configure diagnostic | Failed as intended with the clear `XDK_DIR` message |
 | OXDK `doctor` / ABI sample / D3D9 sample / smoke build | Not run locally. GitHub Actions run 13 of the removed `oxdk-xbox360.yml` (remote `feature/xbox360-oxdk-port`, commit `c98d3216`) succeeded: cached SDK and LLVM, smoke XEX build and XEX2 checks. No emulator was run. The new modules were not built by it. |
