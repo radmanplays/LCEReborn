@@ -73,6 +73,10 @@ jobs:
             test -e "$sdk/techpreview/Jul12Compiler" || ln -s jul12compiler "$sdk/techpreview/Jul12Compiler"
           fi
           test -f "$sdk/TechPreview/Jul12Compiler/include/xbox/excpt.h"
+          while IFS= read -r header; do
+            ln -sf "$(basename "$header")" "$(dirname "$header")/PPCIntrinsics.h"
+          done < <(find "$sdk" -type f -iname 'ppcintrinsics.h')
+          test -n "$(find "$sdk" -type f -name 'PPCIntrinsics.h' -print -quit)"
 
       - name: Restore patched LLVM compiler cache
         id: llvm-cache
