@@ -1,12 +1,118 @@
 #include "platform/xbox360/CProfile.hpp"
 
 #include <cstring>
+#include <cwchar>
+#include <algorithm>
+#include <string>
+
+C_4JProfile* gProfile = nullptr;
+CProfile* gProfileInstance = nullptr;
+
+namespace
+{
+bool ValidQuadrant(int quadrant)
+{
+    return quadrant >= 0 && quadrant < 4;
+}
+
+int HexDigit(char value)
+{
+    if (value >= '0' && value <= '9')
+        return value - '0';
+    if (value >= 'a' && value <= 'f')
+        return value - 'a' + 10;
+    if (value >= 'A' && value <= 'F')
+        return value - 'A' + 10;
+    return -1;
+}
+
+void MultiplyFnv128(unsigned long long& high, unsigned long long& low)
+{
+    const unsigned long long lowPrime = 0x13bULL;
+    const unsigned long long lowLow = (low & 0xffffffffULL) * lowPrime;
+    const unsigned long long lowHigh = (low >> 32) * lowPrime;
+    const unsigned long long carry = (lowHigh + (lowLow >> 32)) >> 32;
+    const unsigned long long productLow = lowLow + (lowHigh << 32);
+    high = high * lowPrime + carry + (low << 24);
+    low = productLow;
+}
+}
 
 CProfile::CProfile()
-{}
+    : mFatalTrophyErrorId(0),
+      mProfileProcessState(eProfileProcessState_Idle),
+      mPlayerName(LocalPlayerName()),
+      mSignInChange(false),
+      mPrimaryPlayerChanged(false),
+      mSignedInUserCount(0),
+      mSignedInUsersMask(0),
+      mRequestOnline(false),
+      mRequestGuest(false),
+      mRequestSubAccount(false),
+      mRequestForce(false),
+      mRequestTrial(false),
+      mRequestFromGame(false),
+      mLockedProfile(-1),
+      mSignInUIHandler(nullptr),
+      mPickerPad(-1),
+      mSignInChoicesHandler(nullptr),
+      mSignInUIContext(nullptr),
+      mSignInChoicesPending(false),
+      mSignInChoicesAccepted(false),
+      mSignInChoice(0),
+      mSignInChoiceExtra(0),
+      mOfflineProfileHandler(nullptr),
+      mOfflineProfileContext(nullptr),
+      mOfflineProfileQuadrant(-1),
+      mGetStringHandler(nullptr),
+      mPlayerListTitleId(0),
+      mServiceId(nullptr),
+      mMinimumAge(99),
+      mNetworkAvailable(false),
+      mNetworkStatus(false),
+      mFriendPresenceOnline(false),
+      mSystemUIShowing(false),
+      mLeaderboardDisable(false),
+      mPrimaryPad(0),
+      mLiveConnectionStatus(0),
+      mSignInChangeHandler(nullptr),
+      mSignInChangeContext(nullptr),
+      mProfileReadErrorHandler(nullptr),
+      mProfileReadErrorContext(nullptr),
+      mNotificationsHandler(nullptr),
+      mNotificationsContext(nullptr),
+      mPresenceUpdatePending(false),
+      mRichPresenceTitleId(0),
+      mRichPresenceSettingHandler(nullptr),
+      mFriendPresenceHandler(nullptr),
+      mFriendPresenceContext(nullptr),
+      mRichPresenceStringHandler(nullptr),
+      mAwardHandler(nullptr),
+      mAwardContext(nullptr),
+      mAwardThread(nullptr),
+      mAwardThreadExit(true)
+{
+    std::memset(mNetworkAccountId, 0, sizeof(mNetworkAccountId));
+    std::memset(mCurrentGameActivity, 0, sizeof(mCurrentGameActivity));
+    std::memset(mAchievementsByPad, 0, sizeof(mAchievementsByPad));
+    std::memset(mAwardRegistrations, 0, sizeof(mAwardRegistrations));
+    InitializeCriticalSection(&mInitSaveDirCriticalSection);
+    InitializeCriticalSection(&mAwardMutex);
+    gProfile = this;
+    gProfileInstance = this;
+    QuerySigninStatus();
+}
 
 CProfile::~CProfile()
-{}
+{
+    AwardManagerOnDestroy();
+    DeleteCriticalSection(&mInitSaveDirCriticalSection);
+    DeleteCriticalSection(&mAwardMutex);
+    if (gProfile == this)
+        gProfile = nullptr;
+    if (gProfileInstance == this)
+        gProfileInstance = nullptr;
+}
 
 void CProfile::Initialise(const void*, const void*, unsigned short, unsigned int, unsigned int, unsigned int*, int, unsigned int*)
 {}
