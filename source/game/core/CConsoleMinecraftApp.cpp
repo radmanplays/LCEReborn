@@ -24,15 +24,17 @@
 
 extern "C" void OSReport(const char*, ...);
 extern "C" void ProcUIShutdown();
-#elif LCE_PLATFORM_PC
+#elif LCE_PLATFORM_PC || LCE_PLATFORM_XBOX360
 #include <cstdarg>
 #include <cstdio>
 
+#if LCE_PLATFORM_PC
 #include "platform/pc/Log.hpp"
 #include "platform/pc/PcApplication.hpp"
 #include "platform/pc/PcPlatform.hpp"
 
 static const Logger sLog("App");
+#endif
 #endif
 
 extern void altMain();
@@ -101,6 +103,11 @@ void ShutdownAndExit()
 #elif LCE_PLATFORM_PC
     ShutdownManager::MainThreadHandleShutdown();
     Log::Stop();
+#elif LCE_PLATFORM_XBOX360
+    CGameNetworkManager::sInstance.Terminate();
+    if (gProfile != NULL)
+        gProfile->Terminate();
+    ShutdownManager::MainThreadHandleShutdown();
 #endif
     _Exit(0);
 }
@@ -111,9 +118,10 @@ CConsoleMinecraftApp::CConsoleMinecraftApp() : CMinecraftApp()
     m_noSpaceForSaveQuota = false;
     m_drcCheckPlayerCountEnabled = true;
     m_signInResult = 0;
+    m_ignoreMainMenuInputDuringInvite = false;
 #if LCE_PLATFORM_WIIU
     m_drcOutputEnabled = true;
-#elif LCE_PLATFORM_PC
+#else
     m_drcOutputEnabled = false;
 #endif
     m_drcIconEnabled = false;
@@ -167,6 +175,14 @@ void CConsoleMinecraftApp::FatalLoadError(const wchar_t* message, ...)
     sLog.WriteWideV(LogLevel::Fatal, message, arguments);
     va_end(arguments);
     ShutdownAndExit();
+#elif LCE_PLATFORM_XBOX360
+    va_list arguments;
+    va_start(arguments, message);
+    vfwprintf(stderr, message, arguments);
+    va_end(arguments);
+    fputwc(L'\\n', stderr);
+    fflush(stderr);
+    _Exit(1);
 #endif
 }
 uint32_t CConsoleMinecraftApp::ReadProductCodes()
