@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <algorithm>
 
+C4JStorage* gStorage = new CStorage();
+
 CStorage::CStorage()
 {}
 
