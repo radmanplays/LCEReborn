@@ -357,3 +357,7 @@ unsigned int CStorage::GetOptionsIconSize()
 unsigned char* CStorage::GetOptionsIconData()
 { return {}; }
 
+
+void C4JStorage::SetSaveDeviceSelected(unsigned int, bool)
+{
+}
