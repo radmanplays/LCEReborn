@@ -6,6 +6,7 @@
 #include "platform/xbox360/Xbox360FileSystem.hpp"
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
+#include "platform/xbox360/Renderer.hpp"
 #include "platform/xbox360/CStorage.hpp"
 #include "platform/xbox360/Xbox360VertexFormat.hpp"
 
@@ -221,6 +222,46 @@ int LoadCallbackForTest(void* context, bool loaded, bool complete)
     state->called = true;
     state->success = loaded && complete;
     return 0;
+}
+
+
+void TestXboxRendererMatrices()
+{
+    assert(gRenderer != NULL);
+    assert(gRendererInstance == gRenderer);
+    assert(!gRenderer->IsInitialised());
+
+    gRenderer->MatrixMode(0);
+    gRenderer->MatrixSetIdentity();
+    gRenderer->MatrixTranslate(2.0f, 3.0f, 4.0f);
+    float* model = gRenderer->MatrixGet(0);
+    assert(model != NULL);
+    assert(model[12] == 2.0f && model[13] == 3.0f && model[14] == 4.0f);
+
+    gRenderer->MatrixPush();
+    gRenderer->MatrixScale(2.0f, 2.0f, 2.0f);
+    gRenderer->MatrixPop();
+    model = gRenderer->MatrixGet(0);
+    assert(model[12] == 2.0f && model[13] == 3.0f && model[14] == 4.0f);
+
+    gRenderer->MatrixSetIdentity();
+    gRenderer->MatrixRotate(1.57079632679f, 0.0f, 0.0f, 1.0f);
+    model = gRenderer->MatrixGet(0);
+    assert(model[1] > 0.99f && model[4] < -0.99f);
+
+    gRenderer->MatrixMode(1);
+    gRenderer->MatrixSetIdentity();
+    gRenderer->MatrixPerspective(70.0f, 16.0f / 9.0f, 0.1f, 1000.0f);
+    float* projection = gRenderer->MatrixGet(1);
+    assert(projection[11] == -1.0f);
+    assert(projection[14] < 0.0f);
+
+    const unsigned int unsupportedBefore = gRenderer->GetUnsupportedDrawCallCount();
+    xbox360::TerrainVertex vertices[4] = {};
+    gRenderer->DrawVertices(C4JRender::ePrimitiveType_Quads, 4, vertices,
+                            C4JRender::eVertexType_Terrain,
+                            C4JRender::ePixelShaderType_Terrain, NULL);
+    assert(gRenderer->GetUnsupportedDrawCallCount() == unsupportedBefore + 1);
 }
 
 void TestCStoragePersistence()
@@ -715,6 +756,7 @@ void TestFileSystemService()
 int main()
 {
     TestRendererVertexFormats();
+    TestXboxRendererMatrices();
     TestXboxOfflineProfile();
     TestCStoragePersistence();
     TestEventModes();
