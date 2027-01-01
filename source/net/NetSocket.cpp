@@ -788,8 +788,9 @@ bool LocalAddress(uint32_t& ip)
         return false;
     XNADDR titleAddress;
     memset(&titleAddress, 0, sizeof(titleAddress));
-    XNetGetTitleXnAddr(&titleAddress);
-    if (titleAddress.ina.s_addr != 0)
+    const DWORD addressStatus = XNetGetTitleXnAddr(&titleAddress);
+    const DWORD assignedAddress = XNET_GET_XNADDR_STATIC | XNET_GET_XNADDR_DHCP | XNET_GET_XNADDR_PPPOE;
+    if ((addressStatus & assignedAddress) != 0 && titleAddress.ina.s_addr != 0)
         ip = ntohl(titleAddress.ina.s_addr);
 #else
     if (!gStarted)
