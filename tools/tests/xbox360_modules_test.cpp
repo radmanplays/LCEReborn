@@ -500,7 +500,7 @@ void TestGraphicsService()
     graphics.SetClearColor(0xFF112233u);
     assert(graphics.BeginFrame().Succeeded());
     assert(fake_d3d9::ClearCount() == 1);
-    assert(fake_d3d9::LastClearFlags() == D3DCLEAR_TARGET);
+    assert(fake_d3d9::LastClearFlags() == (D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER));
     assert(fake_d3d9::LastClearColor() == 0xFF112233u);
     assert(graphics.Present().Succeeded());
     assert(fake_d3d9::PresentCount() == 1);
