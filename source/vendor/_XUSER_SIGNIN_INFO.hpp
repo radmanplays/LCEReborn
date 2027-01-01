@@ -5,9 +5,9 @@
 
 #include "game/world/generation/PlayerUID.hpp"
 
-struct _XUSER_SIGNIN_INFO : PlayerUID
+struct LCE_SIGNIN_INFO : PlayerUID
 {
-    _XUSER_SIGNIN_INFO();
+    LCE_SIGNIN_INFO();
 
     uint32_t dwInfoFlags;
 };
