@@ -1115,9 +1115,6 @@ unsigned int CStorage::LoadGenericDataThreadProc(int)
 unsigned int CStorage::SaveGenericDataThreadProc(int)
 { return {}; }
 
-void CStorage::GenericDataTick()
-{}
-
 unsigned int CStorage::GetOptionsIconSize()
 { return g_xboxOptionsIconSize; }
 
