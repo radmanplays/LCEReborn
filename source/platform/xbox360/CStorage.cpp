@@ -829,8 +829,22 @@ void CStorage::SetOptionsIcon(unsigned char* data, unsigned int size)
 
 std::string CStorage::GetOptionsFilename(int profile)
 {
-    return profile >= 0 && profile < 4 ? std::string("options_") + std::to_string(profile)
-                                       : std::string();
+    if (profile < 0 || profile >= 4)
+        return std::string();
+
+    std::string filename("options_");
+    unsigned int value = static_cast<unsigned int>(profile);
+    char digit[10];
+    unsigned int digitCount = 0;
+    do
+    {
+        digit[digitCount++] = static_cast<char>('0' + value % 10);
+        value /= 10;
+    } while (value != 0 && digitCount < sizeof(digit));
+
+    while (digitCount > 0)
+        filename += digit[--digitCount];
+    return filename;
 }
 
 unsigned int CStorage::SaveOptionsThreadProc(int)
