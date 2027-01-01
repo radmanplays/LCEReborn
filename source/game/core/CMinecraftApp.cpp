@@ -1684,12 +1684,14 @@ int CMinecraftApp::GameModeTransitionThreadProc(void* context)
 
     minecraft->mProgressRenderer->progressStagePercentage(90);
 
+#if !LCE_PLATFORM_XBOX360
     if (!CGameNetworkManager::sInstance.IsHost())
     {
         const int primaryPad = gProfile->GetPrimaryPad();
         if (!gProfile->IsSignedInLive(primaryPad))
             setGameStartedWhenReady = false;
     }
+#endif
 
     if (CGameNetworkManager::sInstance.IsInSession() && !CGameNetworkManager::sInstance.IsLeavingGame()
         && setGameStartedWhenReady)
