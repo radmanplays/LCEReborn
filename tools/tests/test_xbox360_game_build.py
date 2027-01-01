@@ -55,6 +55,12 @@ class GameBuildTest(unittest.TestCase):
             code = BUILDER.preflight(self.repo, self.sources, self.third_party)
         return code, output.getvalue()
 
+    def test_xbox_entrypoint_supports_clean_exit(self):
+        app_source = (ROOT / "source/game/core/CConsoleMinecraftApp.cpp").read_text()
+        exit_body = app_source.split("void CConsoleMinecraftApp::ExitGame()", 1)[1].split("\\n}", 1)[0]
+        self.assertIn("#elif LCE_PLATFORM_XBOX360", exit_body)
+        self.assertIn("ShutdownAndExit();", exit_body)
+
     def test_list_includes_all_source_trees(self):
         sources = BUILDER.read_source_list(self.sources)
         self.assertIn("source/game/Example.cpp", sources)
