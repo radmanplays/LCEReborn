@@ -1,0 +1,39 @@
+name: Xbox 360 portable backend tests
+
+on:
+  push:
+    branches:
+      - feature/xbox360-oxdk-port
+    paths:
+      - ".github/workflows/xbox360-portable-tests.yml"
+      - "source/platform/xbox360/**"
+      - "tools/tests/**"
+      - "tools/xbox360/**"
+  pull_request:
+    branches:
+      - feature/xbox360-oxdk-port
+    paths:
+      - "source/platform/xbox360/**"
+      - "tools/tests/**"
+      - "tools/xbox360/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Run Xbox 360 host-side regression tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out LCEReborn
+        uses: actions/checkout@v4
+
+      - name: Install host compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential python3
+
+      - name: Run portable platform and source-plan tests
+        run: python3 tools/tests/run_xbox360_portable_tests.py
