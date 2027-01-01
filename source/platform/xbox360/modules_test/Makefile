@@ -20,6 +20,7 @@ SRCS := main.cpp \
         ../CProfile.cpp \
         ../CStorage.cpp \
         ../Runtime.cpp \
+        ../System.cpp \
         ../C4JThreadImpl.cpp \
         ../C4JEventImpl.cpp \
         ../C4JEventArrayImpl.cpp \
