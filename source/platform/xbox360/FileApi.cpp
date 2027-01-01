@@ -35,7 +35,7 @@ volatile long s_lockState = 0;
 
 void LockHandles()
 {
-    const long state = InterlockedCompareExchangeRelease(&s_lockState, 1, 0);
+    const long state = InterlockedCompareExchange(&s_lockState, 1, 0);
     if (state == 0)
     {
         InitializeCriticalSection(&s_handleLock);
