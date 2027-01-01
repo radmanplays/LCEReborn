@@ -160,7 +160,8 @@ void TestCStoragePersistence()
     SaveCallbackState missingState = {false, false};
     assert(storage.LoadSaveData(NULL, &LoadCallbackForTest, &missingState) == C4JStorage::ESaveGame_LoadFailed);
     assert(!missingState.called);
-    assert(storage.SaveSaveData(NULL, NULL) == C4JStorage::ESaveGame_SaveFailed);
+    assert(storage.SaveSaveData(NULL, NULL) == C4JStorage::ESaveGame_SaveComplete);
+    assert(XboxFileSystemServiceInstance().RemoveFile(savePath).Succeeded());
 
     storage.ResetSaveData();
     assert(rmdir(root) == 0);
