@@ -1,6 +1,10 @@
 #include "platform/xbox360/CStorage.hpp"
 
+CStorage::DriveMapping()
+{ return {}; }
 
+CStorage::DriveMapping(const std::string&, const std::string&)
+{ return {}; }
 
 CStorage::CStorage()
 {}
@@ -329,7 +333,7 @@ void CStorage::TickSaveGame()
 void CStorage::AddInstalled(CONTENT_DATA&)
 {}
 
-void CStorage::AddPack(const std::string&, unsigned char, const char* label = NULL)
+void CStorage::AddPack(const std::string&, unsigned char, const char* label)
 {}
 
 unsigned int CStorage::EnumerateLocalDLCPackages()

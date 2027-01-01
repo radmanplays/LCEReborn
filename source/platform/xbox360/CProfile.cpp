@@ -300,7 +300,7 @@ void CProfile::CallSignInChangeCallback(bool)
 bool CProfile::AddAwardManagerTask(CAchievements*)
 { return {}; }
 
-int CProfile::GetRegistrationId(int)
+int CProfile::GetRegistrationId(int) const
 { return {}; }
 
 void CProfile::OnSignout(int)
@@ -312,10 +312,10 @@ void CProfile::OnSignin(int)
 CAchievements* CProfile::getAchievements(int)
 { return {}; }
 
-CAchievements* CProfile::getAchievementsByPad(int)
+CAchievements* CProfile::getAchievementsByPad(int) const
 { return {}; }
 
-bool CProfile::callAwardManagerCallback(int, int)
+bool CProfile::callAwardManagerCallback(int, int) const
 { return {}; }
 
 CAchievements* CProfile::nextAwardManagerTask()
