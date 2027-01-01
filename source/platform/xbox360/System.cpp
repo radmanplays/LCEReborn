@@ -40,6 +40,8 @@ uint64_t SystemTimeMillisecondsSince2000()
             ++days;
     }
     days += static_cast<int>(time.wDay) - 1;
+    if (days < 0 || time.wMonth < 1 || time.wMonth > 12 || time.wDay < 1 || time.wDay > 31)
+        return 0;
     const uint64_t milliseconds = static_cast<uint64_t>(days) * 86400000ULL;
     return milliseconds + static_cast<uint64_t>(time.wHour) * 3600000ULL
            + static_cast<uint64_t>(time.wMinute) * 60000ULL
