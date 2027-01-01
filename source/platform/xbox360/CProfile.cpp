@@ -240,12 +240,6 @@ bool CProfile::IsHasAchievementsFile(int)
 void CProfile::SetSignInChange(bool)
 {}
 
-PlayerUID CProfile::QuadrantOfflineXUID(int)
-{ return {}; }
-
-PlayerUID CProfile::QuadrantOnlineXUID(int)
-{ return {}; }
-
 bool CProfile::GetChatAndContentRestrictions(int, bool*, bool*, int*)
 { return {}; }
 
@@ -363,3 +357,11 @@ void CProfile::ProfilePickerClosed(int pad, const PcPlayerProfile* chosen)
 ACTUuid CProfile::LocalPlayerUuid(const std::wstring&)
 { return {}; }
 
+
+CProfile::CONTEXTVAL::CONTEXTVAL()
+{
+}
+
+CProfile::PROFILE_DETAILS::PROFILE_DETAILS()
+{
+}
