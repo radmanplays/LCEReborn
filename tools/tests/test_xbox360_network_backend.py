@@ -17,7 +17,11 @@ def main() -> int:
     assert "WSAStartup(MAKEWORD(2, 2), &data)" in socket
     assert "XNetCleanup();" in socket
     assert "XNetGetTitleXnAddr(&titleAddress)" in socket
-    assert "gethostbyname(host.c_str())" in socket
+    assert "XNetDnsLookup(host.c_str(), event, &result)" in socket
+    assert "XNetDnsRelease(result)" in socket
+    assert "WSACreateEvent()" in socket
+    assert "const int kSoError = 0x1007;" in socket
+    assert "#elif defined(_WIN32) && !LCE_PLATFORM_XBOX360" in socket
     assert "#if !LCE_PLATFORM_WIIU && !LCE_PLATFORM_XBOX360" in socket
 
     assert "#if LCE_PLATFORM_XBOX360\n    (void)onlineGame;\n    SetLocalGame(true);" in manager
