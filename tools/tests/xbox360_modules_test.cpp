@@ -301,6 +301,7 @@ void TestCStoragePersistence()
     bool noSpaceForSaveQuota = true;
     storage.Init(0, L"", savePath, 99, NULL, NULL, "", &noSpaceForSaveQuota);
     assert(!noSpaceForSaveQuota);
+    assert(storage.EnoughSpaceForAMinSaveGame() == 1);
 
     const char payload[] = "save-data-v1";
     char* allocation = static_cast<char*>(storage.AllocateSaveData(sizeof(payload) - 1));
