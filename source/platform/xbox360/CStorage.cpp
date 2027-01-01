@@ -9,43 +9,43 @@ CStorage::~CStorage()
 {}
 
 void CStorage::Tick()
-{ return {}; }
+{}
 
 void CStorage::Init(unsigned int, const wchar_t*, const char*, int, SavingMessageCallback, void*, const char*, bool*)
-{ return {}; }
+{}
 
 void CStorage::SetGameSaveFolderTitle(const wchar_t*)
-{ return {}; }
+{}
 
 void CStorage::SetSaveCacheFolderTitle(const wchar_t*)
-{ return {}; }
+{}
 
 void CStorage::SetOptionsFolderTitle(const wchar_t*)
-{ return {}; }
+{}
 
 void CStorage::SetCorruptSaveName(const wchar_t*)
-{ return {}; }
+{}
 
 void CStorage::SetGameSaveFolderPrefix(const char*)
-{ return {}; }
+{}
 
 void CStorage::SetMaxSaves(int)
-{ return {}; }
+{}
 
 void CStorage::SetDefaultImages(unsigned char*, unsigned int, unsigned char*, unsigned int, unsigned char*, unsigned int)
-{ return {}; }
+{}
 
 void CStorage::SetIncompleteSaveCallback(IncompleteSaveCallback, void*)
-{ return {}; }
+{}
 
 void CStorage::SetSaveDisabled(bool)
-{ return {}; }
+{}
 
 unsigned char CStorage::GetSaveDisabled()
 { return {}; }
 
 void CStorage::ResetSaveData()
-{ return {}; }
+{}
 
 int CStorage::DoesSaveExist(bool*)
 { return {}; }
@@ -63,7 +63,7 @@ SAVE_DETAILS* CStorage::ReturnSavesInfo()
 { return {}; }
 
 void CStorage::ClearSavesInfo()
-{ return {}; }
+{}
 
 C4JStorage::ESaveGameState CStorage::LoadSaveDataThumbnail(SAVE_INFO*, int (*)(void*, unsigned char*, unsigned int), void*)
 { return {}; }
@@ -75,7 +75,7 @@ int CStorage::GetSaveSize()
 { return {}; }
 
 void CStorage::GetSaveData(void*, unsigned int*)
-{ return {}; }
+{}
 
 int CStorage::GetSaveUniqueNumber(int*)
 { return {}; }
@@ -84,37 +84,37 @@ int CStorage::GetSaveUniqueFilename(char*)
 { return {}; }
 
 void CStorage::SetSaveUniqueFilename(char*)
-{ return {}; }
+{}
 
 int CStorage::GetSaveUniqueFileDir(char*)
 { return {}; }
 
 void CStorage::SetSaveTitle(const wchar_t*)
-{ return {}; }
+{}
 
 void* CStorage::AllocateSaveData(unsigned int)
 { return {}; }
 
 void CStorage::SetSaveDataSize(unsigned int)
-{ return {}; }
+{}
 
 void CStorage::GetDefaultSaveImage(unsigned char**, unsigned int*)
-{ return {}; }
+{}
 
 void CStorage::GetDefaultSaveThumbnail(unsigned char**, unsigned int*)
-{ return {}; }
+{}
 
 void CStorage::SetSaveImages(unsigned char*, unsigned int, unsigned char*, unsigned int, unsigned char*, unsigned int)
-{ return {}; }
+{}
 
 C4JStorage::ESaveGameState CStorage::SaveSaveData(SaveCallback, void*)
 { return {}; }
 
 void CStorage::ContinueIncompleteOperation()
-{ return {}; }
+{}
 
 void CStorage::CancelIncompleteOperation()
-{ return {}; }
+{}
 
 C4JStorage::ESaveGameState CStorage::DeleteSaveData(SAVE_INFO*, SaveCallback, void*)
 { return {}; }
@@ -126,19 +126,19 @@ C4JStorage::ESaveGameState CStorage::RenameSaveData(int, wchar_t*, SaveCallback,
 { return {}; }
 
 void CStorage::GetSaveImage(unsigned char**, int*)
-{ return {}; }
+{}
 
 void CStorage::GetSaveThumbnail(unsigned char**, int*)
-{ return {}; }
+{}
 
 void CStorage::InitialiseProfileData(unsigned short, unsigned int, unsigned int, unsigned int*, int, unsigned int*)
-{ return {}; }
+{}
 
 int CStorage::SetDefaultOptionsCallback(DefaultOptionsCallback, void*)
 { return {}; }
 
 void CStorage::SetOptionsDataCallback(OptionsDataCallback, void*)
-{ return {}; }
+{}
 
 int CStorage::SetOldProfileVersionCallback(OldProfileVersionCallback, void*)
 { return {}; }
@@ -150,22 +150,22 @@ unsigned char* CStorage::GetGameDefinedProfileData(int)
 { return {}; }
 
 void CStorage::ReadFromProfile(int, int)
-{ return {}; }
+{}
 
 void CStorage::WriteToProfile(int, bool, bool)
-{ return {}; }
+{}
 
 void CStorage::DeleteOptionsData(int)
-{ return {}; }
+{}
 
 void CStorage::ForceQueuedProfileWrites(int)
-{ return {}; }
+{}
 
 int CStorage::IsOptionsWriteInProgressOrPending(int)
 { return {}; }
 
 void CStorage::InitialiseGenericData()
-{ return {}; }
+{}
 
 int CStorage::ReadFromGenericData(int, const std::wstring&, void**, unsigned int*, GenericDataCallback, void*)
 { return {}; }
@@ -174,7 +174,7 @@ int CStorage::WriteToGenericData(int, const std::wstring&, void*, unsigned int, 
 { return {}; }
 
 void CStorage::DeleteGenericData(int, const std::wstring&)
-{ return {}; }
+{}
 
 int CStorage::GetSaveDeviceSelected(unsigned int)
 { return {}; }
@@ -189,16 +189,16 @@ int CStorage::DeleteTMSFile(int, C4JStorage::eGlobalStorage, wchar_t*)
 { return {}; }
 
 void CStorage::SetOpenDirFn(DirectoryOpenCallback)
-{ return {}; }
+{}
 
 void CStorage::SetReadDirFn(DirectoryReadCallback)
-{ return {}; }
+{}
 
 void CStorage::SetCloseDirFn(DirectoryCloseCallback)
-{ return {}; }
+{}
 
 void CStorage::SetDLCPackageRoot(const char*)
-{ return {}; }
+{}
 
 int CStorage::GetInstalledDLC(int, InstalledDLCCallback, void*)
 { return {}; }
@@ -231,7 +231,7 @@ int CStorage::AddInstalledPack(const char* path, const char* name)
 { return {}; }
 
 void CStorage::ForgetServerPacks()
-{ return {}; }
+{}
 
 bool CStorage::ListFiles(const std::string& root, std::vector<std::string>& paths, std::vector<unsigned long long>& sizes)
 { return {}; }
@@ -246,13 +246,13 @@ bool CStorage::CreateDirectories(const std::string& path)
 { return {}; }
 
 void CStorage::DisplaySavingMessages()
-{ return {}; }
+{}
 
 void CStorage::Init(SavingMessageCallback, void*, const char*)
-{ return {}; }
+{}
 
 void CStorage::MakeCRCTable()
-{ return {}; }
+{}
 
 unsigned int CStorage::UpdateCRC(unsigned int, unsigned char*, int)
 { return {}; }
@@ -261,10 +261,10 @@ unsigned int CStorage::CRC(unsigned char*, int)
 { return {}; }
 
 void CStorage::ClearProfileWriteTimer(int)
-{ return {}; }
+{}
 
 void CStorage::SetOptionsIcon(unsigned char*, unsigned int)
-{ return {}; }
+{}
 
 std::string CStorage::GetOptionsFilename(int)
 { return {}; }
@@ -276,19 +276,19 @@ unsigned int CStorage::LoadOptionsThreadProc(int)
 { return {}; }
 
 void CStorage::CheckForProfileUpdatesRequired()
-{ return {}; }
+{}
 
 void CStorage::ProcessOptionsUpdate()
-{ return {}; }
+{}
 
 void CStorage::TickOptions()
-{ return {}; }
+{}
 
 int CStorage::IsOptionsWriteInProgress()
 { return {}; }
 
 void CStorage::DeleteOptionsFile(int)
-{ return {}; }
+{}
 
 int CStorage::saveInfoSortfn(const void*, const void*)
 { return {}; }
@@ -300,10 +300,10 @@ unsigned int CStorage::LoadGameThreadProc()
 { return {}; }
 
 void CStorage::CreateSaveUniqueName()
-{ return {}; }
+{}
 
 void CStorage::AddTextFieldToPNG(unsigned char*, unsigned int, unsigned char*, unsigned int, unsigned int)
-{ return {}; }
+{}
 
 unsigned int CStorage::SaveGameThreadProc()
 { return {}; }
@@ -318,31 +318,31 @@ unsigned int CStorage::RenameGameThreadProc()
 { return {}; }
 
 void CStorage::InitSaveGame(unsigned int, const wchar_t*, const char*, int, bool*)
-{ return {}; }
+{}
 
 void CStorage::SetDefaultImages(unsigned char*, unsigned int, unsigned char*, unsigned int)
-{ return {}; }
+{}
 
 void CStorage::TickSaveGame()
-{ return {}; }
+{}
 
 void CStorage::AddInstalled(CONTENT_DATA&)
-{ return {}; }
+{}
 
 void CStorage::AddPack(const std::string&, unsigned char, const char* label = NULL)
-{ return {}; }
+{}
 
 unsigned int CStorage::EnumerateLocalDLCPackages()
 { return {}; }
 
 void CStorage::MountInstalledContent()
-{ return {}; }
+{}
 
 void CStorage::DLCOnCreate()
-{ return {}; }
+{}
 
 void CStorage::TickDLC()
-{ return {}; }
+{}
 
 unsigned int CStorage::LoadGenericDataThreadProc(int)
 { return {}; }
@@ -351,7 +351,7 @@ unsigned int CStorage::SaveGenericDataThreadProc(int)
 { return {}; }
 
 void CStorage::GenericDataTick()
-{ return {}; }
+{}
 
 unsigned int CStorage::GetOptionsIconSize()
 { return {}; }
