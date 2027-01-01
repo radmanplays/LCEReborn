@@ -16,7 +16,6 @@
 #elif LCE_PLATFORM_XBOX360
 #include <xtl.h>
 #include <winsockx.h>
-#include <xnet.h>
 #elif defined(_WIN32)
 #include <winsock2.h>
 #include <ws2tcpip.h>
