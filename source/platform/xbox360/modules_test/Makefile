@@ -9,6 +9,7 @@ XDK_LIBS ?= xapilib,xnet,d3d9,libcMT
 OUTPUT_DIR ?= .
 
 SRCS := main.cpp \
+        ../../../../tools/tests/xbox360_profile_test_support.cpp \
         ../Xbox360Platform.cpp \
         ../../../net/NetSocket.cpp \
         ../Xbox360Input.cpp \
