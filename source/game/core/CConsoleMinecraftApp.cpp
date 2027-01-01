@@ -180,7 +180,7 @@ void CConsoleMinecraftApp::FatalLoadError(const wchar_t* message, ...)
     va_start(arguments, message);
     vfwprintf(stderr, message, arguments);
     va_end(arguments);
-    fputwc(L'\\n', stderr);
+    fputwc(L'\n', stderr);
     fflush(stderr);
     _Exit(1);
 #endif
