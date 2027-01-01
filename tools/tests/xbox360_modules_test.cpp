@@ -143,6 +143,33 @@ void TestCStoragePersistence()
     assert(storage.DoesSaveExist(&nowExists) == 1 && nowExists);
     assert(storage.GetSaveSize() == static_cast<int>(sizeof(payload) - 1));
 
+    char nestedDirectory[512];
+    char nestedFile[512];
+    char renamedFile[512];
+    snprintf(nestedDirectory, sizeof(nestedDirectory), "%s/packs/nested", root);
+    snprintf(nestedFile, sizeof(nestedFile), "%s/pack.bin", nestedDirectory);
+    snprintf(renamedFile, sizeof(renamedFile), "%s/pack-renamed.bin", nestedDirectory);
+    assert(storage.CreateDirectories(nestedDirectory));
+    const char packPayload[] = "pack-file";
+    assert(XboxFileSystemServiceInstance().WriteFileAtomic(
+        nestedFile, packPayload, sizeof(packPayload) - 1).Succeeded());
+
+    std::vector<std::string> listedPaths;
+    std::vector<unsigned long long> listedSizes;
+    assert(storage.ListFiles(root, listedPaths, listedSizes));
+    assert(listedPaths.size() == 2 && listedSizes.size() == 2);
+    bool foundPack = false;
+    for (size_t index = 0; index < listedPaths.size(); ++index)
+    {
+        if (listedPaths[index] == "packs/nested/pack.bin")
+            foundPack = listedSizes[index] == sizeof(packPayload) - 1;
+    }
+    assert(foundPack);
+    assert(storage.RenamePath(nestedFile, renamedFile));
+    assert(storage.DeletePath(std::string(root) + "/packs"));
+    assert(storage.ListFiles(root, listedPaths, listedSizes));
+    assert(listedPaths.size() == 1 && listedPaths[0] == "world.sav");
+
     storage.ResetSaveData();
     SaveCallbackState loadState = {false, false};
     assert(storage.LoadSaveData(NULL, &LoadCallbackForTest, &loadState) == C4JStorage::ESaveGame_LoadComplete);
