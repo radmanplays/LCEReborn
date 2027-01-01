@@ -21,14 +21,16 @@ tests.
 - OXDK needs a separately supplied Microsoft Xbox 360 XDK. No SDK is committed
   to the repository. CI restores pre-provisioned licensed SDK and compiler
   caches; it does not download or unpack an XDK installer.
-- The portable platform regression workflow passed on earlier commits. New
-  save-path tests have been added to that suite; their latest run is still
-  being checked.
+- Portable platform regression workflow run 32 passed on commit
+  `effb93d3c22ffdd1b7e2d49cbab57dca66e8d1e1`. It compiles and executes the
+  Xbox storage implementation against the fake host SDK and exercises save
+  round-trip, failed-load preservation, nested file listing, rename and
+  recursive delete. It is not a native Xbox test.
 - OXDK workflow run 52 succeeded on commit
   `7412c80c9c1d567b697b00a9f0a8b0067b72d7fa`, building the platform-module
   test XEX and smoke XEX and validating the XEX2 structure. This was not a
-  game build. Run 53 is validating a subsequent module-test change. Run 55
-  is queued for the latest storage change.
+  game build. Run 56 is checking the expanded storage implementation against
+  the native OXDK/XDK headers and linker.
 - No full-game XEX has been compiled or linked. No emulator or console
   execution test has been completed.
 - The local development environment does not contain the OXDK checkout,
@@ -54,7 +56,7 @@ some selected implementations still contain placeholders.
 | Input | `Xbox360Input.{hpp,cpp}`, `CInput.{hpp,cpp}` | Uses XInput polling and maps controller state into the game `C_4JInput` interface. Core pad mapping and right-stick bit directions are covered by host tests. Keyboard/text entry and touch/device-specific behavior remain unsupported. |
 | Threading and events | `C4JThreadImpl.*`, `C4JEventImpl.*`, `C4JEventArrayImpl.*`, `CriticalSection.cpp`, `Runtime.*`, `TLSStorage.hpp` | Concrete XDK thread/event, wait, critical-section and TLS primitives. They compile into the small OXDK module test. The shared game still has many standard threading call sites; the OXDK configuration disables standard C++ threading. |
 | Filesystem | `FileApi.*`, `FileSystem.*`, `Xbox360FileSystem.*` | XDK file wrappers, directory access and service functions are present. Atomic temporary-file replacement is used by the lower-level file service. |
-| World save data | `CStorage.*` | Now has a bounded in-memory save buffer, checked reads and atomic write-through-file-service for the current single save path. The full console save system is not implemented: multiple save slots, metadata, thumbnails, device selection, title-specific path policy, options/profile persistence and DLC/pack enumeration are incomplete or stubbed. |
+| World save data | `CStorage.*` | Has a bounded in-memory buffer, checked reads and atomic write-through-file-service for the current single save path. Recursive file listing, rename, delete and directory creation are implemented and host-tested. A small in-memory server-pack list is present. The full console save system is not implemented: multiple save slots, metadata, thumbnails, device selection, title-specific path policy, options/profile persistence and DLC mounting/enumeration remain incomplete or stubbed. |
 | Profiles | `CProfile.*` | Placeholder local/offline profile adapter. Several methods are no-ops; `IsSignedIn` currently returns true as a compatibility stub. Achievements, profile persistence, player identity and profile UI are not implemented. |
 | Graphics device | `Xbox360Graphics.*` | Creates a D3D9 device, clears, presents and releases it. It is not connected to `C4JRender` and does not draw game geometry. |
 | Renderer vertex contract | `Xbox360VertexFormat.hpp` | Defines current-engine vertex strides and primitive-topology mapping. Portable tests cover the mapping; native module test also checks core record sizes. This is not a renderer implementation. |
