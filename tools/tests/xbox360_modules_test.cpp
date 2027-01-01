@@ -224,6 +224,36 @@ int LoadCallbackForTest(void* context, bool loaded, bool complete)
     return 0;
 }
 
+struct SaveListState
+{
+    bool called;
+    bool complete;
+    int count;
+};
+
+int SaveListCallbackForTest(void* context, SAVE_DETAILS* details, bool complete)
+{
+    SaveListState* state = static_cast<SaveListState*>(context);
+    state->called = true;
+    state->complete = complete;
+    state->count = details != NULL ? details->count : -1;
+    return 0;
+}
+
+struct ThumbnailCallbackState
+{
+    bool called;
+    unsigned int size;
+};
+
+int ThumbnailCallbackForTest(void* context, unsigned char*, unsigned int size)
+{
+    ThumbnailCallbackState* state = static_cast<ThumbnailCallbackState*>(context);
+    state->called = true;
+    state->size = size;
+    return 0;
+}
+
 
 
 bool gSoundBankLoadedForTest = false;
@@ -315,6 +345,24 @@ void TestCStoragePersistence()
     bool nowExists = false;
     assert(storage.DoesSaveExist(&nowExists) == 1 && nowExists);
 
+    storage.SetSaveTitle(L"Test World");
+    SaveListState listState = {false, false, -1};
+    assert(storage.GetSavesInfo(0, &SaveListCallbackForTest, &listState, "save") == 0);
+    assert(listState.called && listState.complete && listState.count == 1);
+    SAVE_DETAILS* saveDetails = storage.ReturnSavesInfo();
+    assert(saveDetails != NULL && saveDetails->count == 1);
+    assert(strcmp(saveDetails->saves[0].filename, "world") == 0);
+    assert(wcscmp(saveDetails->saves[0].title, L"Test World") == 0);
+    assert(saveDetails->saves[0].nandSize == sizeof(payload) - 1);
+    ThumbnailCallbackState thumbnailState = {false, 0};
+    assert(storage.LoadSaveDataThumbnail(&saveDetails->saves[0], &ThumbnailCallbackForTest,
+                                         &thumbnailState) == C4JStorage::ESaveGame_GetThumbnail);
+    assert(thumbnailState.called);
+    storage.ClearSavesInfo();
+    assert(storage.ReturnSavesInfo() == NULL);
+    assert(storage.GetSavesInfo(0, NULL, NULL, "save") == 0);
+    assert(storage.ReturnSavesInfo() != NULL);
+
     noSpaceForSaveQuota = true;
     storage.Init(0, L"", savePath, 99, NULL, NULL, "", &noSpaceForSaveQuota);
     assert(!noSpaceForSaveQuota);
@@ -363,7 +411,12 @@ void TestCStoragePersistence()
     assert(storage.LoadSaveData(NULL, &LoadCallbackForTest, &missingState) == C4JStorage::ESaveGame_LoadFailed);
     assert(!missingState.called);
     assert(storage.SaveSaveData(NULL, NULL) == C4JStorage::ESaveGame_SaveComplete);
-    assert(XboxFileSystemServiceInstance().RemoveFile(savePath).Succeeded());
+    SaveCallbackState deleteState = {false, false};
+    assert(storage.DeleteSaveData(NULL, &SaveCallbackForTest, &deleteState)
+           == C4JStorage::ESaveGame_DeleteComplete);
+    assert(deleteState.called && deleteState.success);
+    nowExists = true;
+    assert(storage.DoesSaveExist(&nowExists) == 1 && !nowExists);
 
     storage.ResetSaveData();
     assert(rmdir(root) == 0);
