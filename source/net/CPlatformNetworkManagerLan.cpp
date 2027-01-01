@@ -670,7 +670,12 @@ bool CPlatformNetworkManagerLan::IsAddingPlayer()
 void CPlatformNetworkManagerLan::HostGame(int userIndexMask, bool onlineGame, bool privateGame, unsigned char gameMode,
                                          EMiniGameId miniGameId, unsigned int worldId, unsigned int* attributes)
 {
+#if LCE_PLATFORM_XBOX360
+    (void)onlineGame;
+    SetLocalGame(true);
+#else
     SetLocalGame(!onlineGame);
+#endif
     SetPrivateGame(privateGame);
     SystemFlagReset();
     m_matchmakingSession = worldId != 0;
@@ -1294,17 +1299,30 @@ void CPlatformNetworkManagerLan::AttemptAdhocSignIn(int (*)(void*, bool, int), v
 
 bool CPlatformNetworkManagerLan::setLanMode(bool mode)
 {
+#if LCE_PLATFORM_XBOX360
+    return mode;
+#else
     return !mode;
+#endif
 }
 
 bool CPlatformNetworkManagerLan::usingLanMode()
 {
+#if LCE_PLATFORM_XBOX360
+    return true;
+#else
     return false;
+#endif
 }
 
 bool CPlatformNetworkManagerLan::isLanConnected()
 {
+#if LCE_PLATFORM_XBOX360
+    uint32_t address = 0;
+    return lcenet::LocalAddress(address);
+#else
     return false;
+#endif
 }
 
 bool CPlatformNetworkManagerLan::isLanModeChangeInProgress()

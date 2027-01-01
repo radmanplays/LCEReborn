@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main() -> int:
+    socket = (ROOT / "source/net/NetSocket.cpp").read_text()
+    manager = (ROOT / "source/net/CPlatformNetworkManagerLan.cpp").read_text()
+    game_makefile = (ROOT / "source/platform/xbox360/game/Makefile").read_text()
+    module_makefile = (ROOT / "source/platform/xbox360/modules_test/Makefile").read_text()
+
+    assert "#elif LCE_PLATFORM_XBOX360\n#include <xtl.h>\n#include <winsockx.h>" in socket
+    assert "XNetStartup(&parameters)" in socket
+    assert "XNET_STARTUP_BYPASS_SECURITY" in socket
+    assert "WSAStartup(MAKEWORD(2, 2), &data)" in socket
+    assert "XNetCleanup();" in socket
+    assert "XNetGetTitleXnAddr(&titleAddress)" in socket
+    assert "gethostbyname(host.c_str())" in socket
+    assert "#if !LCE_PLATFORM_WIIU && !LCE_PLATFORM_XBOX360" in socket
+
+    assert "#if LCE_PLATFORM_XBOX360\n    (void)onlineGame;\n    SetLocalGame(true);" in manager
+    assert "return lcenet::LocalAddress(address);" in manager
+    assert "XDK_LIBS ?= xapilib,xnet,d3d9,libcMT" in game_makefile
+    assert "XDK_LIBS ?= xapilib,xnet,d3d9,libcMT" in module_makefile
+    assert "../../../net/NetSocket.cpp" in module_makefile
+
+    print("Xbox 360 direct-network source checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

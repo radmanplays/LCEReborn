@@ -5,7 +5,7 @@ XENON_ABI := 1
 OXDK360_LIBCXX := 1
 OXDK360_MS_BITFIELDS := 1
 XEX_TITLE := LCEReborn
-XDK_LIBS ?= xapilib,d3d9,libcMT
+XDK_LIBS ?= xapilib,xnet,d3d9,libcMT
 OUTPUT_DIR ?= .
 
 include game-sources.mk

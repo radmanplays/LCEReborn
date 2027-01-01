@@ -92,9 +92,13 @@ tests and documentation. It does not contain a playable Xbox 360 port.
   plan. Wii U MEM1/MEM2 concepts do not apply. Timing uses the XDK clock
   declarations in `PlatformTiming.hpp`; no console or emulator timing test
   has run.
-- **Networking.** `source/net/NetSocket.cpp` has platform branches but no Xbox
-  branch. No TCP/UDP/DNS/broadcast integration, no relay or direct connection
-  path, and no TLS/HTTPS implementation with certificate and hostname checks.
+- **Networking.** `source/net/NetSocket.cpp` now has an Xbox XNet/Winsock
+  backend for IPv4 TCP/UDP, DNS and title-IP discovery. The existing
+  `CPlatformNetworkManagerLan`, `NetLink` framing and UDP beacon discovery
+  provide direct LAN hosting and joining. This path does not use Xbox Live,
+  QNet, account invites or the Wii U relay. Internet play beyond directly
+  reachable addresses still depends on router/NAT configuration; no TLS/HTTPS
+  service has been added to the Xbox target.
 - **Live and cross-play.** No Xbox Live sign-in exists or should be added.
   No LCEReborn Live authentication, token storage, presence, friends,
   invitations, voice, matchmaking, relay or cross-play session has been

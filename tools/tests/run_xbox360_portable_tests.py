@@ -71,6 +71,10 @@ def main() -> int:
         [sys.executable, str(ROOT / "tools/tests/test_xbox360_xdk_aliases.py")],
         check=True,
     )
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools/tests/test_xbox360_network_backend.py")],
+        check=True,
+    )
     return 0
 
 

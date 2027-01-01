@@ -13,6 +13,9 @@
 
 #include "game/core/System.hpp"
 #include "platform/wiiu/C4JThreadImpl.hpp"
+#elif LCE_PLATFORM_XBOX360
+#include <xtl.h>
+#include <winsockx.h>
 #elif defined(_WIN32)
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -167,7 +170,7 @@ int RecvNative(NativeSocket socket, void* data, int size)
 {
     return NsnRecv(socket, data, size, 0);
 }
-#elif defined(_WIN32)
+#elif defined(_WIN32) || LCE_PLATFORM_XBOX360
 typedef SOCKET NativeSocket;
 typedef sockaddr_in NativeAddress;
 const int kAfInet = AF_INET;
@@ -243,13 +246,19 @@ void SetBlocking(NativeSocket socket, bool blocking)
 #endif
 #endif
 
+#if LCE_PLATFORM_WIIU || defined(_WIN32) || LCE_PLATFORM_XBOX360
+typedef int NativeSocklen;
+#else
+typedef socklen_t NativeSocklen;
+#endif
+
 #if !LCE_PLATFORM_WIIU
 const int kSolSocket = SOL_SOCKET;
 const int kSoReuseAddr = SO_REUSEADDR;
 const int kSoBroadcast = SO_BROADCAST;
 const int kSoError = SO_ERROR;
 const int kTcpNoDelay = TCP_NODELAY;
-#ifdef _WIN32
+#if defined(_WIN32) || LCE_PLATFORM_XBOX360
 const int kShutBoth = SD_BOTH;
 #else
 const int kShutBoth = SHUT_RDWR;
@@ -314,7 +323,11 @@ NativeSocket OpenNative(bool stream)
 
 bool IsValid(NativeSocket socket)
 {
-    return (intptr_t)socket >= 0;
+#if defined(_WIN32) || LCE_PLATFORM_XBOX360
+    return socket != INVALID_SOCKET;
+#else
+    return socket >= 0;
+#endif
 }
 
 void SetOption(NativeSocket socket, int level, int name, int value)
@@ -335,7 +348,7 @@ int PendingError(NativeSocket socket)
     if (NsnGetPeerName(socket, &peer, &length) != 0)
         result = kRefused;
 #else
-    socklen_t length = sizeof(result);
+    NativeSocklen length = sizeof(result);
     getsockopt(socket, kSolSocket, kSoError, reinterpret_cast<char*>(&result), &length);
 #endif
     return result;
@@ -374,7 +387,7 @@ NativeSocket AcceptNative(NativeSocket socket, NativeAddress& address)
     int length = sizeof(address);
     return NsnAccept(socket, &address, &length);
 #else
-    socklen_t length = sizeof(address);
+    NativeSocklen length = sizeof(address);
     return accept(socket, reinterpret_cast<sockaddr*>(&address), &length);
 #endif
 }
@@ -395,7 +408,7 @@ int RecvFromNative(NativeSocket socket, void* data, int size, NativeAddress& add
     int length = sizeof(address);
     return NsnRecvFrom(socket, data, size, 0, &address, &length);
 #else
-    socklen_t length = sizeof(address);
+    NativeSocklen length = sizeof(address);
     return recvfrom(socket, static_cast<char*>(data), size, 0, reinterpret_cast<sockaddr*>(&address), &length);
 #endif
 }
@@ -425,6 +438,13 @@ bool ResolveHost(const std::string& host, uint32_t& ip)
         return false;
     const unsigned char* bytes = reinterpret_cast<const unsigned char*>(entry->addresses[0]);
     ip = ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | bytes[3];
+    return true;
+#elif LCE_PLATFORM_XBOX360
+    hostent* entry = gethostbyname(host.c_str());
+    if (entry == 0 || entry->h_addr_list == 0 || entry->h_addr_list[0] == 0
+        || entry->h_addrtype != AF_INET || entry->h_length != sizeof(in_addr))
+        return false;
+    ip = ntohl(reinterpret_cast<const in_addr*>(entry->h_addr_list[0])->s_addr);
     return true;
 #else
     addrinfo hints;
@@ -486,6 +506,24 @@ void Startup()
     NsnSetMulticastState(1);
     nn::ac::ConnectAsync();
     gStarted = true;
+#elif LCE_PLATFORM_XBOX360
+    XNetStartupParams parameters;
+    memset(&parameters, 0, sizeof(parameters));
+    parameters.cfgSizeOfStruct = sizeof(parameters);
+    parameters.cfgFlags = XNET_STARTUP_BYPASS_SECURITY;
+    if (XNetStartup(&parameters) == NO_ERROR)
+    {
+        WSADATA data;
+        if (WSAStartup(MAKEWORD(2, 2), &data) == NO_ERROR)
+        {
+            gStarted = true;
+            gConnected = true;
+        }
+        else
+        {
+            XNetCleanup();
+        }
+    }
 #elif defined(_WIN32)
     WSADATA data;
     gStarted = WSAStartup(MAKEWORD(2, 2), &data) == 0;
@@ -599,7 +637,7 @@ std::vector<uint32_t> BroadcastAddresses()
         }
         closesocket(probe);
     }
-#elif !LCE_PLATFORM_SWITCH
+#elif !LCE_PLATFORM_SWITCH && !LCE_PLATFORM_XBOX360
     ifaddrs* list = 0;
     if (getifaddrs(&list) == 0)
     {
@@ -633,7 +671,7 @@ bool IsPrivateAddress(uint32_t ip)
     return (ip >> 24) == 10 || (ip >> 20) == 0xAC1 || (ip >> 16) == 0xC0A8;
 }
 
-#if !LCE_PLATFORM_WIIU
+#if !LCE_PLATFORM_WIIU && !LCE_PLATFORM_XBOX360
 uint32_t RoutedAddress()
 {
     uint32_t ip = 0;
@@ -718,6 +756,14 @@ bool LocalAddress(uint32_t& ip)
     uint32_t assigned = 0;
     if (nn::ac::GetAssignedAddress(&assigned).IsSuccess())
         ip = assigned;
+#elif LCE_PLATFORM_XBOX360
+    if (!gStarted)
+        return false;
+    XNADDR titleAddress;
+    memset(&titleAddress, 0, sizeof(titleAddress));
+    XNetGetTitleXnAddr(&titleAddress);
+    if (titleAddress.ina.s_addr != 0)
+        ip = ntohl(titleAddress.ina.s_addr);
 #else
     if (!gStarted)
         return false;
