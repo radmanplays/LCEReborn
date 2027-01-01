@@ -60,7 +60,14 @@ Result XboxGraphicsService::BeginFrame()
 {
     if (m_device == NULL)
         return Result(Status::NotInitialized);
-    D3DDevice_Clear(m_device, 0, NULL, D3DCLEAR_TARGET, static_cast<D3DCOLOR>(m_clearColor), 1.0f, 0, FALSE);
+    return Clear(D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
+}
+
+Result XboxGraphicsService::Clear(unsigned int flags)
+{
+    if (m_device == NULL)
+        return Result(Status::NotInitialized);
+    D3DDevice_Clear(m_device, 0, NULL, flags, static_cast<D3DCOLOR>(m_clearColor), 1.0f, 0, FALSE);
     return Result();
 }
 
