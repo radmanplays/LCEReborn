@@ -209,13 +209,13 @@ void CInput::ReadPad(int pad, bool connected, const xbox360::ControllerState& st
         if (leftX < -threshold)
             target.rawValue |= 1u << 15;
         if (rightX > threshold)
-            target.rawValue |= 1u << 16;
-        if (rightX < -threshold)
-            target.rawValue |= 1u << 17;
-        if (rightY < -threshold)
             target.rawValue |= 1u << 18;
-        if (rightY > threshold)
+        if (rightX < -threshold)
             target.rawValue |= 1u << 19;
+        if (rightY < -threshold)
+            target.rawValue |= 1u << 16;
+        if (rightY > threshold)
+            target.rawValue |= 1u << 17;
         if (leftY < -threshold)
             target.rawValue |= 1u << 20;
         if (leftY > threshold)

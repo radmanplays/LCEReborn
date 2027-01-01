@@ -244,9 +244,17 @@ void TestCInput()
     input.SetDeadzoneAndMovementRange(10000, 10000, 0x7fff);
     const unsigned char actionA = 40;
     const unsigned char actionX = 41;
+    const unsigned char actionRightDown = 42;
+    const unsigned char actionRightUp = 43;
+    const unsigned char actionRightRight = 44;
+    const unsigned char actionRightLeft = 45;
     const unsigned char menuStart = 5;
     input.SetGameJoypadMaps(0, actionA, 1u << 0);
     input.SetGameJoypadMaps(1, actionX, 1u << 2);
+    input.SetGameJoypadMaps(0, actionRightDown, 1u << 16);
+    input.SetGameJoypadMaps(0, actionRightUp, 1u << 17);
+    input.SetGameJoypadMaps(0, actionRightRight, 1u << 18);
+    input.SetGameJoypadMaps(0, actionRightLeft, 1u << 19);
     input.SetGameJoypadMaps(0, menuStart, 1u << 0);
     input.SetJoypadMapArraySetupComplete();
     input.Tick();
@@ -264,10 +272,23 @@ void TestCInput()
     assert(!input.ButtonReleased(0, actionA));
     assert(input.GetJoypadStick_LX(0, false) > 0.99f);
     assert(input.GetJoypadStick_RY(0, false) < -0.99f);
+    assert(input.GetValue(0, actionRightDown, false) == (1u << 16));
     assert(input.GetJoypadLTrigger(0, false) == 255);
     assert(input.GetJoypadRTrigger(0, false) == 0);
     const float triggerBefore = input.GetJoypadLTrigger(0, false);
     assert(triggerBefore == 255);
+
+    fake_xinput::SetController(0, 1, xbox360::ButtonA, 32767, 0, 0, 32767, 255, 0);
+    input.Tick();
+    assert(input.GetValue(0, actionRightUp, false) == (1u << 17));
+
+    fake_xinput::SetController(0, 1, xbox360::ButtonA, 32767, 0, 32767, 0, 255, 0);
+    input.Tick();
+    assert(input.GetValue(0, actionRightRight, false) == (1u << 18));
+
+    fake_xinput::SetController(0, 1, xbox360::ButtonA, 32767, 0, -32768, 0, 255, 0);
+    input.Tick();
+    assert(input.GetValue(0, actionRightLeft, false) == (1u << 19));
 
     input.SetMenuDisplayed(0, true);
     assert(input.GetJoypadStick_LX(0, true) == 0.0f);
