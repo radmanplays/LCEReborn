@@ -6,6 +6,7 @@
 #include <cstring>
 #include <cstdio>
 #include <algorithm>
+#include <cwchar>
 
 C4JStorage* gStorage = new CStorage();
 
@@ -15,6 +16,14 @@ CStorage::CStorage()
 CStorage::~CStorage()
 {
     ResetSaveData();
+    std::free(g_xboxDefaultImage);
+    std::free(g_xboxDefaultThumbnail);
+    std::free(g_xboxSaveImage);
+    std::free(g_xboxSaveThumbnail);
+    g_xboxDefaultImage = nullptr;
+    g_xboxDefaultThumbnail = nullptr;
+    g_xboxSaveImage = nullptr;
+    g_xboxSaveThumbnail = nullptr;
 }
 
 void CStorage::Tick()
@@ -24,6 +33,18 @@ static char g_xboxSavePath[512] = "save.dat";
 static void* g_xboxSaveData = nullptr;
 static unsigned int g_xboxSaveSize = 0;
 static unsigned int g_xboxSaveCapacity = 0;
+static wchar_t g_xboxSaveTitle[128] = L"Saved World";
+static SAVE_DETAILS g_xboxSaveDetails = {};
+static SAVE_INFO g_xboxSaveInfo = {};
+static bool g_xboxSavesInfoAvailable = false;
+static unsigned char* g_xboxDefaultImage = nullptr;
+static unsigned int g_xboxDefaultImageSize = 0;
+static unsigned char* g_xboxDefaultThumbnail = nullptr;
+static unsigned int g_xboxDefaultThumbnailSize = 0;
+static unsigned char* g_xboxSaveImage = nullptr;
+static unsigned int g_xboxSaveImageSize = 0;
+static unsigned char* g_xboxSaveThumbnail = nullptr;
+static unsigned int g_xboxSaveThumbnailSize = 0;
 
 static std::vector<CONTENT_DATA> g_xboxInstalledPacks;
 
@@ -111,8 +132,32 @@ void CStorage::SetGameSaveFolderPrefix(const char*)
 void CStorage::SetMaxSaves(int)
 {}
 
-void CStorage::SetDefaultImages(unsigned char*, unsigned int, unsigned char*, unsigned int, unsigned char*, unsigned int)
-{}
+void CStorage::SetDefaultImages(unsigned char*, unsigned int, unsigned char* image, unsigned int imageSize,
+                                unsigned char* thumbnail, unsigned int thumbnailSize)
+{
+    unsigned char* newImage = nullptr;
+    if (image != nullptr && imageSize != 0)
+    {
+        newImage = static_cast<unsigned char*>(std::malloc(imageSize));
+        if (newImage != nullptr)
+            std::memcpy(newImage, image, imageSize);
+    }
+
+    unsigned char* newThumbnail = nullptr;
+    if (thumbnail != nullptr && thumbnailSize != 0)
+    {
+        newThumbnail = static_cast<unsigned char*>(std::malloc(thumbnailSize));
+        if (newThumbnail != nullptr)
+            std::memcpy(newThumbnail, thumbnail, thumbnailSize);
+    }
+
+    std::free(g_xboxDefaultImage);
+    std::free(g_xboxDefaultThumbnail);
+    g_xboxDefaultImage = newImage;
+    g_xboxDefaultImageSize = newImage != nullptr ? imageSize : 0;
+    g_xboxDefaultThumbnail = newThumbnail;
+    g_xboxDefaultThumbnailSize = newThumbnail != nullptr ? thumbnailSize : 0;
+}
 
 void CStorage::SetIncompleteSaveCallback(IncompleteSaveCallback, void*)
 {}
@@ -148,17 +193,61 @@ int CStorage::EnoughSpaceForAMinSaveGame()
 C4JStorage::ESaveGameState CStorage::GetSaveState()
 { return C4JStorage::ESaveGame_Idle; }
 
-int CStorage::GetSavesInfo(int, SavesInfoCallback, void*, const char*)
-{ return {}; }
+int CStorage::GetSavesInfo(int, SavesInfoCallback callback, void* context, const char*)
+{
+    std::memset(&g_xboxSaveDetails, 0, sizeof(g_xboxSaveDetails));
+    std::memset(&g_xboxSaveInfo, 0, sizeof(g_xboxSaveInfo));
+    g_xboxSaveDetails.saves = &g_xboxSaveInfo;
+
+    size_t fileSize = 0;
+    const xbox360::Result result = XboxFileSystemServiceInstance().ReadFile(
+        g_xboxSavePath, nullptr, 0, fileSize);
+    if (result.Succeeded() || result.status == xbox360::Status::NoSpace)
+    {
+        std::strncpy(g_xboxSaveInfo.filename, "world", sizeof(g_xboxSaveInfo.filename) - 1);
+        std::wcsncpy(g_xboxSaveInfo.title, g_xboxSaveTitle,
+                     sizeof(g_xboxSaveInfo.title) / sizeof(g_xboxSaveInfo.title[0]) - 1);
+        g_xboxSaveInfo.modifiedTime = 0;
+        g_xboxSaveInfo.thumbnail = g_xboxSaveThumbnail != nullptr
+                                       ? g_xboxSaveThumbnail
+                                       : g_xboxDefaultThumbnail;
+        g_xboxSaveInfo.thumbnailSize = g_xboxSaveThumbnail != nullptr
+                                           ? g_xboxSaveThumbnailSize
+                                           : g_xboxDefaultThumbnailSize;
+        g_xboxSaveInfo.nandSize = static_cast<unsigned int>(
+            std::min(fileSize, static_cast<size_t>(0xFFFFFFFFu)));
+        g_xboxSaveDetails.count = 1;
+        g_xboxSaveDetails.nandSize = static_cast<int>(
+            std::min(fileSize, static_cast<size_t>(0x7FFFFFFFu)));
+    }
+
+    g_xboxSavesInfoAvailable = true;
+    if (callback != nullptr)
+        callback(context, &g_xboxSaveDetails, true);
+    return 0;
+}
 
 SAVE_DETAILS* CStorage::ReturnSavesInfo()
-{ return {}; }
+{
+    return g_xboxSavesInfoAvailable ? &g_xboxSaveDetails : nullptr;
+}
 
 void CStorage::ClearSavesInfo()
-{}
+{
+    g_xboxSavesInfoAvailable = false;
+    std::memset(&g_xboxSaveDetails, 0, sizeof(g_xboxSaveDetails));
+    std::memset(&g_xboxSaveInfo, 0, sizeof(g_xboxSaveInfo));
+}
 
-C4JStorage::ESaveGameState CStorage::LoadSaveDataThumbnail(SAVE_INFO*, int (*)(void*, unsigned char*, unsigned int), void*)
-{ return {}; }
+C4JStorage::ESaveGameState CStorage::LoadSaveDataThumbnail(
+    SAVE_INFO* info, int (*callback)(void*, unsigned char*, unsigned int), void* context)
+{
+    if (info == nullptr)
+        return C4JStorage::ESaveGame_Idle;
+    if (callback != nullptr)
+        callback(context, info->thumbnail, info->thumbnailSize);
+    return C4JStorage::ESaveGame_GetThumbnail;
+}
 
 C4JStorage::ESaveGameState CStorage::LoadSaveData(SAVE_INFO*, LoadCallback callback, void* param)
 {
@@ -210,20 +299,33 @@ void CStorage::GetSaveData(void* destination, unsigned int* size)
     }
 }
 
-int CStorage::GetSaveUniqueNumber(int*)
-{ return {}; }
+int CStorage::GetSaveUniqueNumber(int* number)
+{
+    if (number != nullptr)
+        *number = 0;
+    return 1;
+}
 
 int CStorage::GetSaveUniqueFilename(char*)
-{ return {}; }
+{
+    return 0;
+}
 
 void CStorage::SetSaveUniqueFilename(char*)
 {}
 
 int CStorage::GetSaveUniqueFileDir(char*)
-{ return {}; }
+{
+    return 0;
+}
 
-void CStorage::SetSaveTitle(const wchar_t*)
-{}
+void CStorage::SetSaveTitle(const wchar_t* title)
+{
+    if (title == nullptr)
+        return;
+    std::wcsncpy(g_xboxSaveTitle, title, sizeof(g_xboxSaveTitle) / sizeof(g_xboxSaveTitle[0]) - 1);
+    g_xboxSaveTitle[sizeof(g_xboxSaveTitle) / sizeof(g_xboxSaveTitle[0]) - 1] = L'\\0';
+}
 
 void* CStorage::AllocateSaveData(unsigned int size)
 {
@@ -244,14 +346,48 @@ void CStorage::SetSaveDataSize(unsigned int size)
         g_xboxSaveSize = size;
 }
 
-void CStorage::GetDefaultSaveImage(unsigned char**, unsigned int*)
-{}
+void CStorage::GetDefaultSaveImage(unsigned char** data, unsigned int* size)
+{
+    if (data != nullptr)
+        *data = g_xboxDefaultImage;
+    if (size != nullptr)
+        *size = g_xboxDefaultImageSize;
+}
 
-void CStorage::GetDefaultSaveThumbnail(unsigned char**, unsigned int*)
-{}
+void CStorage::GetDefaultSaveThumbnail(unsigned char** data, unsigned int* size)
+{
+    if (data != nullptr)
+        *data = g_xboxDefaultThumbnail;
+    if (size != nullptr)
+        *size = g_xboxDefaultThumbnailSize;
+}
 
-void CStorage::SetSaveImages(unsigned char*, unsigned int, unsigned char*, unsigned int, unsigned char*, unsigned int)
-{}
+void CStorage::SetSaveImages(unsigned char* image, unsigned int imageSize, unsigned char* thumbnail,
+                             unsigned int thumbnailSize, unsigned char*, unsigned int)
+{
+    unsigned char* newImage = nullptr;
+    if (image != nullptr && imageSize != 0)
+    {
+        newImage = static_cast<unsigned char*>(std::malloc(imageSize));
+        if (newImage != nullptr)
+            std::memcpy(newImage, image, imageSize);
+    }
+
+    unsigned char* newThumbnail = nullptr;
+    if (thumbnail != nullptr && thumbnailSize != 0)
+    {
+        newThumbnail = static_cast<unsigned char*>(std::malloc(thumbnailSize));
+        if (newThumbnail != nullptr)
+            std::memcpy(newThumbnail, thumbnail, thumbnailSize);
+    }
+
+    std::free(g_xboxSaveImage);
+    std::free(g_xboxSaveThumbnail);
+    g_xboxSaveImage = newImage;
+    g_xboxSaveImageSize = newImage != nullptr ? imageSize : 0;
+    g_xboxSaveThumbnail = newThumbnail;
+    g_xboxSaveThumbnailSize = newThumbnail != nullptr ? thumbnailSize : 0;
+}
 
 C4JStorage::ESaveGameState CStorage::SaveSaveData(SaveCallback callback, void* param)
 {
@@ -274,8 +410,19 @@ void CStorage::ContinueIncompleteOperation()
 void CStorage::CancelIncompleteOperation()
 {}
 
-C4JStorage::ESaveGameState CStorage::DeleteSaveData(SAVE_INFO*, SaveCallback, void*)
-{ return {}; }
+C4JStorage::ESaveGameState CStorage::DeleteSaveData(SAVE_INFO*, SaveCallback callback, void* context)
+{
+    const xbox360::Result result = XboxFileSystemServiceInstance().RemoveFile(g_xboxSavePath);
+    const bool success = result.Succeeded();
+    if (success)
+    {
+        ResetSaveData();
+        ClearSavesInfo();
+    }
+    if (callback != nullptr)
+        callback(context, success);
+    return success ? C4JStorage::ESaveGame_DeleteComplete : C4JStorage::ESaveGame_DeleteFailed;
+}
 
 C4JStorage::ESaveGameState CStorage::CopySaveData(SAVE_INFO*, CopyCallback, CopyProgressCallback, void*)
 { return {}; }
@@ -283,11 +430,21 @@ C4JStorage::ESaveGameState CStorage::CopySaveData(SAVE_INFO*, CopyCallback, Copy
 C4JStorage::ESaveGameState CStorage::RenameSaveData(int, wchar_t*, SaveCallback, void*)
 { return {}; }
 
-void CStorage::GetSaveImage(unsigned char**, int*)
-{}
+void CStorage::GetSaveImage(unsigned char** data, int* size)
+{
+    if (data != nullptr)
+        *data = g_xboxSaveImage;
+    if (size != nullptr)
+        *size = static_cast<int>(g_xboxSaveImageSize);
+}
 
-void CStorage::GetSaveThumbnail(unsigned char**, int*)
-{}
+void CStorage::GetSaveThumbnail(unsigned char** data, int* size)
+{
+    if (data != nullptr)
+        *data = g_xboxSaveThumbnail;
+    if (size != nullptr)
+        *size = static_cast<int>(g_xboxSaveThumbnailSize);
+}
 
 void CStorage::InitialiseProfileData(unsigned short, unsigned int, unsigned int, unsigned int*, int, unsigned int*)
 {}
