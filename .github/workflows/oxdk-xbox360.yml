@@ -8,7 +8,12 @@ on:
       - ".github/workflows/oxdk-xbox360.yml"
       - "cmake/xbox360/**"
       - "source/platform/xbox360/**"
+      - "source/game/**"
+      - "source/vendor/**"
       - "source/net/**"
+      - "tools/build/**"
+      - "tools/xbox360/**"
+      - "tools/tests/**"
   workflow_dispatch:
 
 permissions:
@@ -149,6 +154,19 @@ jobs:
           fi
           test -s "$build_dir/default.xex"
 
+      - name: Cache pinned Xbox game dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/deps
+            build/third_party
+          key: xbox-game-deps-${{ runner.os }}-${{ hashFiles('tools/build/deps.json', 'tools/build/overrides/**', 'tools/build/third_party/**') }}
+
+      - name: Prepare pinned Xbox game dependencies
+        run: |
+          python3 tools/build/deps.py --only boost,zlib,libpng,curl,stb_image build/deps
+          python3 tools/build/layout.py build/deps build/third_party
+
       - name: Build smoke XEX
         shell: bash
         run: |
@@ -163,16 +181,27 @@ jobs:
           cmake --build build/xbox360 --target xbox360_smoke --parallel 2
           test -s build/xbox360/default.xex
 
+      - name: Build the complete LCEReborn Xbox 360 game XEX
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDK_DIR="$XDK_CACHE_DIR/installed"
+          export OXDK_XBOX360_XDK="$XDK_DIR"
+          export OXDK_LLVM
+          export PATH="$OXDK_LLVM/bin:$PATH"
+          cmake --build build/xbox360 --target xbox360_game --parallel 2
+          test -s build/xbox360/game/default.xex
+
       - name: Validate XEX2 and report build stats
         shell: bash
         run: |
           set -euo pipefail
           {
-            echo "## Xbox 360 module and smoke XEX validation"
+            echo "## Xbox 360 module, smoke, and full-game XEX validation"
             echo
             echo "Only compile and link ran. No emulator or console run."
             echo
-            for xex in build/xbox360-modules/default.xex build/xbox360/default.xex; do
+            for xex in build/xbox360-modules/default.xex build/xbox360/default.xex build/xbox360/game/default.xex; do
               echo "### $xex"
               echo
               stat -c 'File size: %s bytes' "$xex"
@@ -193,6 +222,7 @@ jobs:
           path: |
             build/xbox360-modules/default.xex
             build/xbox360/default.xex
+            build/xbox360/game/default.xex
             build/xbox360/xex-report.txt
           if-no-files-found: error
           retention-days: 14
