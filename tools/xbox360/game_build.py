@@ -65,6 +65,7 @@ REQUIRED_PLATFORM_FILES = [
 PLATFORM_SOURCE_CANDIDATES = [
     "source/platform/xbox360/Main.cpp",
     "source/platform/xbox360/Runtime.cpp",
+    "source/platform/xbox360/System.cpp",
     "source/platform/xbox360/CInput.cpp",
     "source/platform/xbox360/CStorage.cpp",
     "source/platform/xbox360/CProfile.cpp",
