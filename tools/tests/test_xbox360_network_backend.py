@@ -17,6 +17,7 @@ def main() -> int:
     assert "WSAStartup(MAKEWORD(2, 2), &data)" in socket
     assert "XNetCleanup();" in socket
     assert "XNetGetTitleXnAddr(&titleAddress)" in socket
+    assert "XNET_GET_XNADDR_STATIC | XNET_GET_XNADDR_DHCP | XNET_GET_XNADDR_PPPOE" in socket
     assert "XNetDnsLookup(host.c_str(), event, &result)" in socket
     assert "XNetDnsRelease(result)" in socket
     assert "WSACreateEvent()" in socket
