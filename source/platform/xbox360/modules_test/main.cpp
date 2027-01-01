@@ -10,6 +10,7 @@
 #include "platform/xbox360/Xbox360FileSystem.hpp"
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
+#include "platform/xbox360/Xbox360VertexFormat.hpp"
 #include "platform/xbox360/CInput.hpp"
 #include "platform/xbox360/CProfile.hpp"
 #include "platform/xbox360/CStorage.hpp"
@@ -28,6 +29,15 @@ int ModuleDone(void*)
 
 int main()
 {
+    xbox360::VertexLayout terrainLayout;
+    if (!xbox360::ResolveVertexLayout(C4JRender::eVertexType_Terrain, terrainLayout)
+        || terrainLayout.stride != sizeof(xbox360::TerrainVertex) || !terrainLayout.hasLayerData)
+        return 1;
+    xbox360::VertexLayout standardLayout;
+    if (!xbox360::ResolveVertexLayout(C4JRender::eVertexType_Default, standardLayout)
+        || standardLayout.stride != sizeof(xbox360::StandardVertex))
+        return 1;
+
     C4JEventImpl automatic(C4JEvent::Mode0);
     automatic.Set();
     automatic.WaitForSignal(0);
