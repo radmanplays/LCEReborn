@@ -307,11 +307,16 @@ CMinecraftApp::CMinecraftApp()
         mXuiActions[player].action = eXuiAction_Idle;
         mXuiActions[player].param = NULL;
         mTMSActions[player] = 0;
+#if LCE_PLATFORM_XBOX360
+        static_cast<PlayerUID&>(mSignInInfo[player]) = PlayerUID(0);
+        mSignInInfo[player].dwInfoFlags = 0;
+#else
         if (XUserGetSigninInfo(player, 2, &mSignInInfo[player]) < 0)
         {
             static_cast<PlayerUID&>(mSignInInfo[player]) = PlayerUID(0);
             mSignInInfo[player].dwInfoFlags = 0;
         }
+#endif
         mBanListRead[player] = false;
         SetBanListCheck(player, false);
         mOpacityTimer[player] = 0;
@@ -871,13 +876,17 @@ int CMinecraftApp::SignInChangeCallback(void* context, bool signedIn, unsigned i
                 }
                 else
                 {
+#if LCE_PLATFORM_XBOX360
+                    const bool guestSignedOut = false;
+                    const bool connectionLost = false;
+#else
                     bool guestSignedOut = false;
                     for (int pad = 0; pad < 4; ++pad)
                     {
                         unsigned int signInFlags = 0;
                         if (gProfile->IsSignedIn(pad))
                         {
-                            _XUSER_SIGNIN_INFO info;
+                            LCE_SIGNIN_INFO info;
                             XUserGetSigninInfo(pad, 2, &info);
                             signInFlags = info.dwInfoFlags;
                         }
@@ -895,6 +904,7 @@ int CMinecraftApp::SignInChangeCallback(void* context, bool signedIn, unsigned i
 
                     const bool connectionLost = !gProfile->IsSignedInLive(gProfile->GetLockedProfile())
                                                 && !network.IsLocalGame();
+#endif
 
                     for (int pad = 0; pad < 4; ++pad)
                     {
@@ -906,13 +916,21 @@ int CMinecraftApp::SignInChangeCallback(void* context, bool signedIn, unsigned i
                             app->SetAction(pad, eXuiAction_RemoveLocalPlayer, NULL);
                             continue;
                         }
-                        _XUSER_SIGNIN_INFO info;
-                        XUserGetSigninInfo(pad, 2, &info);
                         const unsigned int padBit = 1u << pad;
                         if ((changedMask & padBit) != padBit)
                             continue;
+#if LCE_PLATFORM_XBOX360
+                        PlayerUID currentUID(0);
+                        gProfile->GetXUID(pad, &currentUID, false);
+                        if ((usersMask & padBit) != 0
+                            && gProfile->AreXUIDSEqual(app->mSignInInfo[pad], currentUID))
+                            continue;
+#else
+                        LCE_SIGNIN_INFO info;
+                        XUserGetSigninInfo(pad, 2, &info);
                         if ((usersMask & padBit) != 0 && gProfile->AreXUIDSEqual(app->mSignInInfo[pad], info))
                             continue;
+#endif
                         app->InvalidateBannedList(pad);
                         if (network.GetLocalPlayerByUserIndex(pad) != NULL
                             || Minecraft::GetInstance()->mLocalPlayers[pad] != NULL)
@@ -938,11 +956,18 @@ int CMinecraftApp::SignInChangeCallback(void* context, bool signedIn, unsigned i
 
     for (int pad = 0; pad < 4; ++pad)
     {
+#if LCE_PLATFORM_XBOX360
+        PlayerUID localUID(0);
+        gProfile->GetXUID(pad, &localUID, false);
+        static_cast<PlayerUID&>(app->mSignInInfo[pad]) = localUID;
+        app->mSignInInfo[pad].dwInfoFlags = 0;
+#else
         if (XUserGetSigninInfo(pad, 2, &app->mSignInInfo[pad]) < 0)
         {
-            app->mSignInInfo[pad] = _XUSER_SIGNIN_INFO();
+            app->mSignInInfo[pad] = LCE_SIGNIN_INFO();
             app->mSignInInfo[pad].dwInfoFlags = 0;
         }
+#endif
     }
     return 0;
 }
