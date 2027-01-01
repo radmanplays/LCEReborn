@@ -38,6 +38,15 @@ static C4JStorage::OldProfileVersionCallback g_xboxOldProfileVersionCallback = n
 static void* g_xboxOldProfileVersionContext = nullptr;
 static unsigned char* g_xboxOptionsIcon = nullptr;
 static unsigned int g_xboxOptionsIconSize = 0;
+static int g_xboxGenericOperation = 0;
+static int g_xboxGenericSlot = 0;
+static std::string g_xboxGenericPath;
+static void** g_xboxGenericReadData = nullptr;
+static unsigned int* g_xboxGenericReadSize = nullptr;
+static unsigned char* g_xboxGenericWriteData = nullptr;
+static unsigned int g_xboxGenericWriteSize = 0;
+static C4JStorage::GenericDataCallback g_xboxGenericCallback = nullptr;
+static void* g_xboxGenericContext = nullptr;
 
 C4JStorage* gStorage = new CStorage();
 
@@ -67,8 +76,9 @@ CStorage::~CStorage()
 }
 
 void CStorage::Tick()
-{}
-
+{
+    GenericDataTick();
+}
 
 static std::vector<CONTENT_DATA> g_xboxInstalledPacks;
 
@@ -99,6 +109,38 @@ void NotifyDefaultOptions(int profile)
     if (g_xboxDefaultOptionsCallback != nullptr)
         g_xboxDefaultOptionsCallback(g_xboxDefaultOptionsContext,
                                      &g_xboxDashboardProfileSettings[profile], profile);
+}
+
+std::string XboxGenericPath(int slot, const std::wstring& name)
+{
+    if (slot < 0 || slot >= 4 || name.empty() || name.size() > 80
+        || name == L"." || name == L"..")
+        return std::string();
+
+    std::string safeName;
+    safeName.reserve(name.size());
+    for (size_t index = 0; index < name.size(); ++index)
+    {
+        const wchar_t character = name[index];
+        const bool alpha = (character >= L'a' && character <= L'z')
+                           || (character >= L'A' && character <= L'Z');
+        const bool digit = character >= L'0' && character <= L'9';
+        if (!alpha && !digit && character != L'_' && character != L'-' && character != L'.')
+            return std::string();
+        safeName.push_back(static_cast<char>(character));
+    }
+
+    std::string root(g_xboxSavePath);
+    const size_t separator = root.find_last_of("/\\");
+    if (separator == std::string::npos)
+        root.clear();
+    else
+        root.resize(separator + 1);
+
+    char fileName[160] = {};
+    std::snprintf(fileName, sizeof(fileName), "generic_%d_%s.dat", slot, safeName.c_str());
+    const std::string path = root + fileName;
+    return path.size() < 512 ? path : std::string();
 }
 
 bool ListXboxFilesRecursive(const std::string& folder, const std::string& prefix, unsigned int depth,
@@ -685,16 +727,146 @@ int CStorage::IsOptionsWriteInProgressOrPending(int)
 }
 
 void CStorage::InitialiseGenericData()
-{}
+{
+    std::free(g_xboxGenericWriteData);
+    g_xboxGenericWriteData = nullptr;
+    g_xboxGenericWriteSize = 0;
+    g_xboxGenericOperation = 0;
+    g_xboxGenericSlot = 0;
+    g_xboxGenericPath.clear();
+    g_xboxGenericReadData = nullptr;
+    g_xboxGenericReadSize = nullptr;
+    g_xboxGenericCallback = nullptr;
+    g_xboxGenericContext = nullptr;
+}
 
-int CStorage::ReadFromGenericData(int, const std::wstring&, void**, unsigned int*, GenericDataCallback, void*)
-{ return {}; }
+int CStorage::ReadFromGenericData(int slot, const std::wstring& name, void** data,
+                                  unsigned int* size, GenericDataCallback callback, void* context)
+{
+    if (g_xboxGenericOperation != 0 || data == nullptr || size == nullptr)
+        return 0;
+    const std::string path = XboxGenericPath(slot, name);
+    if (path.empty())
+        return 0;
 
-int CStorage::WriteToGenericData(int, const std::wstring&, void*, unsigned int, GenericDataCallback, void*)
-{ return {}; }
+    *data = nullptr;
+    *size = 0;
+    g_xboxGenericOperation = 1;
+    g_xboxGenericSlot = slot;
+    g_xboxGenericPath = path;
+    g_xboxGenericReadData = data;
+    g_xboxGenericReadSize = size;
+    g_xboxGenericCallback = callback;
+    g_xboxGenericContext = context;
+    return 1;
+}
 
-void CStorage::DeleteGenericData(int, const std::wstring&)
-{}
+int CStorage::WriteToGenericData(int slot, const std::wstring& name, void* data, unsigned int size,
+                                 GenericDataCallback callback, void* context)
+{
+    if (g_xboxGenericOperation != 0 || data == nullptr || size == 0)
+        return 0;
+    const std::string path = XboxGenericPath(slot, name);
+    if (path.empty())
+        return 0;
+
+    unsigned char* copy = static_cast<unsigned char*>(std::malloc(size));
+    if (copy == nullptr)
+        return 0;
+    std::memcpy(copy, data, size);
+
+    g_xboxGenericOperation = 2;
+    g_xboxGenericSlot = slot;
+    g_xboxGenericPath = path;
+    g_xboxGenericWriteData = copy;
+    g_xboxGenericWriteSize = size;
+    g_xboxGenericCallback = callback;
+    g_xboxGenericContext = context;
+    return 1;
+}
+
+void CStorage::DeleteGenericData(int slot, const std::wstring& name)
+{
+    const std::string path = XboxGenericPath(slot, name);
+    if (path.empty())
+        return;
+    XboxFileSystemServiceInstance().RemoveFile(path.c_str());
+}
+
+void CStorage::GenericDataTick()
+{
+    if (g_xboxGenericOperation == 0)
+        return;
+
+    const int operation = g_xboxGenericOperation;
+    const int slot = g_xboxGenericSlot;
+    const std::string path = g_xboxGenericPath;
+    void** outputData = g_xboxGenericReadData;
+    unsigned int* outputSize = g_xboxGenericReadSize;
+    unsigned char* writeData = g_xboxGenericWriteData;
+    const unsigned int writeSize = g_xboxGenericWriteSize;
+    GenericDataCallback callback = g_xboxGenericCallback;
+    void* context = g_xboxGenericContext;
+
+    g_xboxGenericOperation = 0;
+    g_xboxGenericReadData = nullptr;
+    g_xboxGenericReadSize = nullptr;
+    g_xboxGenericWriteData = nullptr;
+    g_xboxGenericWriteSize = 0;
+    g_xboxGenericCallback = nullptr;
+    g_xboxGenericContext = nullptr;
+    g_xboxGenericPath.clear();
+
+    int callbackStatus = 4;
+    if (operation == 1)
+    {
+        size_t requiredSize = 0;
+        const xbox360::Result query = XboxFileSystemServiceInstance().ReadFile(
+            path.c_str(), nullptr, 0, requiredSize);
+        if ((query.Succeeded() || query.status == xbox360::Status::NoSpace)
+            && requiredSize <= 16u * 1024u * 1024u && outputData != nullptr && outputSize != nullptr)
+        {
+            void* resultData = std::malloc(requiredSize != 0 ? requiredSize : 1);
+            size_t bytesRead = 0;
+            if (resultData != nullptr)
+            {
+                const xbox360::Result read = XboxFileSystemServiceInstance().ReadFile(
+                    path.c_str(), resultData, requiredSize, bytesRead);
+                if (read.Succeeded() && bytesRead == requiredSize)
+                {
+                    *outputData = resultData;
+                    *outputSize = static_cast<unsigned int>(bytesRead);
+                    callbackStatus = C4JStorage::eGeneralData_Callback_StatusValue;
+                }
+                else
+                    std::free(resultData);
+            }
+        }
+        if (callbackStatus != C4JStorage::eGeneralData_Callback_StatusValue)
+        {
+            if (outputData != nullptr)
+                *outputData = nullptr;
+            if (outputSize != nullptr)
+                *outputSize = 0;
+            callbackStatus = 1;
+        }
+    }
+    else if (operation == 2)
+    {
+        const xbox360::Result write = XboxFileSystemServiceInstance().WriteFileAtomic(
+            path.c_str(), writeData, writeSize);
+        if (write.Succeeded())
+            callbackStatus = 3;
+        else if (write.status == xbox360::Status::NoSpace)
+            callbackStatus = 5;
+        else
+            callbackStatus = 4;
+    }
+
+    std::free(writeData);
+    if (callback != nullptr)
+        callback(context, slot, static_cast<C4JStorage::eGeneralData_Callback_Status>(callbackStatus), 0);
+}
 
 int CStorage::GetSaveDeviceSelected(unsigned int)
 { return {}; }
