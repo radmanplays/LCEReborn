@@ -61,6 +61,14 @@ class GameBuildTest(unittest.TestCase):
         self.assertIn("#elif LCE_PLATFORM_XBOX360", exit_body)
         self.assertIn("ShutdownAndExit();", exit_body)
 
+    def test_xbox_identity_uses_offline_profiles_not_live_signin(self):
+        app = (ROOT / "source/game/core/CMinecraftApp.cpp").read_text()
+        header = (ROOT / "source/game/core/CMinecraftApp.hpp").read_text()
+        self.assertIn("LCE_SIGNIN_INFO mSignInInfo[4]", header)
+        self.assertIn("#if LCE_PLATFORM_XBOX360", app)
+        self.assertIn("gProfile->GetXUID(pad, &localUID, false)", app)
+        self.assertIn("#if !LCE_PLATFORM_XBOX360", app)
+
     def test_list_includes_all_source_trees(self):
         sources = BUILDER.read_source_list(self.sources)
         self.assertIn("source/game/Example.cpp", sources)
