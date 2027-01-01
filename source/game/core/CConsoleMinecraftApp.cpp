@@ -295,6 +295,8 @@ void CConsoleMinecraftApp::ExitGame()
     SYSLaunchMenu();
 #elif LCE_PLATFORM_PC
     PcRequestExit();
+#elif LCE_PLATFORM_XBOX360
+    ShutdownAndExit();
 #endif
 }
 
