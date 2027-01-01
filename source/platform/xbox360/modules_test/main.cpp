@@ -33,6 +33,20 @@ int main()
     if (!xbox360::ResolveVertexLayout(C4JRender::eVertexType_Terrain, terrainLayout)
         || terrainLayout.stride != sizeof(xbox360::TerrainVertex) || !terrainLayout.hasLayerData)
         return 1;
+
+    xbox360::TerrainVertex packedTerrainVertex = {1024, 0, -1024, 0x7FFFu, 4096, 8192, 0xFFFFu, -32};
+    xbox360::ExpandedTerrainVertex expandedTerrainVertex;
+    if (!xbox360::DecodeTerrainVertices(&packedTerrainVertex, 1, &expandedTerrainVertex, 1)
+        || expandedTerrainVertex.x != 1.0f || expandedTerrainVertex.z != -1.0f
+        || expandedTerrainVertex.u != 0.5f || expandedTerrainVertex.v != 1.0f)
+        return 1;
+
+    uint16_t quadIndices[6] = {};
+    size_t quadIndexCount = 0;
+    if (!xbox360::BuildQuadTriangleIndices(4, quadIndices, 6, quadIndexCount)
+        || quadIndexCount != 6 || quadIndices[0] != 0 || quadIndices[2] != 2
+        || quadIndices[3] != 0 || quadIndices[5] != 3)
+        return 1;
     xbox360::VertexLayout standardLayout;
     if (!xbox360::ResolveVertexLayout(C4JRender::eVertexType_Default, standardLayout)
         || standardLayout.stride != sizeof(xbox360::StandardVertex))
