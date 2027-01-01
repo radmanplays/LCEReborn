@@ -298,9 +298,9 @@ void TestCStoragePersistence()
     snprintf(savePath, sizeof(savePath), "%s/world.sav", root);
 
     CStorage storage;
-    bool existed = true;
-    storage.Init(0, L"", savePath, 99, NULL, NULL, "", &existed);
-    assert(!existed);
+    bool noSpaceForSaveQuota = true;
+    storage.Init(0, L"", savePath, 99, NULL, NULL, "", &noSpaceForSaveQuota);
+    assert(!noSpaceForSaveQuota);
 
     const char payload[] = "save-data-v1";
     char* allocation = static_cast<char*>(storage.AllocateSaveData(sizeof(payload) - 1));
@@ -313,6 +313,11 @@ void TestCStoragePersistence()
 
     bool nowExists = false;
     assert(storage.DoesSaveExist(&nowExists) == 1 && nowExists);
+
+    noSpaceForSaveQuota = true;
+    storage.Init(0, L"", savePath, 99, NULL, NULL, "", &noSpaceForSaveQuota);
+    assert(!noSpaceForSaveQuota);
+
     assert(storage.GetSaveSize() == static_cast<int>(sizeof(payload) - 1));
 
     const std::string nestedDirectory = std::string(root) + "/packs/nested";
