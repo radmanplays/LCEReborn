@@ -87,7 +87,6 @@ public:
     int RequestSignInUI(bool, bool, bool, bool, bool, bool, SignInUIHandler, void*, int);
     int SignInUser(int);
     int SignInAs(int pad, const PcPlayerProfile* chosen);
-    std::vector<PcPlayerProfile> UnusedLauncherProfiles();
     static ACTUuid UuidFromHex(const std::string& hex);
     virtual void SignOutUser(int);
     virtual void SetUserSigningIn(int, bool);
