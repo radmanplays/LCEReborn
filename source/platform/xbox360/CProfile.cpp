@@ -352,11 +352,15 @@ void CProfile::SetGetStringFunc(GetStringHandler handler)
     mGetStringHandler = handler;
 }
 
-void CProfile::SetPlayerListTitleID(int)
-{}
+void CProfile::SetPlayerListTitleID(int titleId)
+{
+    mPlayerListTitleId = titleId;
+}
 
-void CProfile::SetFatalTrophyErrorID(int)
-{}
+void CProfile::SetFatalTrophyErrorID(int stringId)
+{
+    mFatalTrophyErrorId = stringId;
+}
 
 int CProfile::GetPrimaryPad()
 {
@@ -417,10 +421,14 @@ void CProfile::SetNotificationsCallback(NotificationsHandler handler, void* cont
 }
 
 bool CProfile::RegionIsNorthAmerica()
-{ return {}; }
+{
+    return false;
+}
 
 bool CProfile::LocaleIsUSorCanada()
-{ return {}; }
+{
+    return false;
+}
 
 int CProfile::GetLiveConnectionStatus()
 {
@@ -458,12 +466,20 @@ void CProfile::Tick()
     CheckForSignInChange();
 }
 
-void CProfile::RegisterAward(int, int, eAwardType, int, int)
-{}
-
-int CProfile::GetAwardId(int)
+void CProfile::RegisterAward(int achievementId, int registrationId, eAwardType, int callbackValue,
+                              int callbackContext)
 {
-    return -1;
+    if (achievementId < 0 || achievementId >= kAwardCount)
+        return;
+    AwardRegistration& registration = mAwardRegistrations[achievementId];
+    registration.registrationId = registrationId;
+    registration.callbackValue = callbackValue;
+    registration.callbackContext = callbackContext;
+}
+
+int CProfile::GetAwardId(int achievementId)
+{
+    return achievementId >= 0 && achievementId < kAwardCount ? achievementId : -1;
 }
 
 eAwardType CProfile::GetAwardType(int)
@@ -480,7 +496,9 @@ void CProfile::Award(int, int, bool)
 {}
 
 bool CProfile::IsAwardsFlagSet(int, int)
-{ return {}; }
+{
+    return false;
+}
 
 void CProfile::SetOnAwardHandler(AwardHandler handler, void* context)
 {
@@ -489,7 +507,16 @@ void CProfile::SetOnAwardHandler(AwardHandler handler, void* context)
 }
 
 void CProfile::Terminate()
-{}
+{
+    for (int quadrant = 0; quadrant < 4; ++quadrant)
+        SignOutUser(quadrant);
+    mSignInChoicesPending = false;
+    mSignInUIHandler = nullptr;
+    mSignInUIContext = nullptr;
+    mSignInChoicesHandler = nullptr;
+    ResetProfileProcessState();
+    AwardManagerOnDestroy();
+}
 
 void CProfile::RichPresenceRegisterPresenceString(int, int)
 {}
@@ -643,14 +670,20 @@ bool CProfile::PrimaryPlayerHasSignedOutDialogBox(bool)
     return false;
 }
 
-void CProfile::SetProfileProcessState(EProfileProcessState)
-{}
+void CProfile::SetProfileProcessState(EProfileProcessState state)
+{
+    mProfileProcessState = state;
+}
 
-bool CProfile::IsValidPlayer(int)
-{ return {}; }
+bool CProfile::IsValidPlayer(int quadrant)
+{
+    return IsSignedIn(quadrant);
+}
 
-int CProfile::GetSlotId(int)
-{ return {}; }
+int CProfile::GetSlotId(int quadrant)
+{
+    return IsSignedIn(quadrant) ? quadrant + 1 : 0;
+}
 
 const wchar_t* CProfile::getStringFromID(int stringId)
 {
