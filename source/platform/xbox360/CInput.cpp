@@ -3,12 +3,6 @@
 #include <math.h>
 #include <string.h>
 
-int XEnableGuestSignin(int enable)
-{
-    (void)enable;
-    return 0;
-}
-
 CInput* g_pInputInstance = NULL;
 CInput* g_pInput = new CInput();
 

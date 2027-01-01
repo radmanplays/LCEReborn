@@ -220,11 +220,11 @@ int LceXboxSetFilePointer(int file, long distanceToMove, int* distanceToMoveHigh
 unsigned int LceXboxGetFileAttributesA(const char* fileName)
 {
     if (fileName == NULL)
-        return INVALID_FILE_ATTRIBUTES;
+        return 0xFFFFFFFFu;
     char resolved[kMaxPath];
     const char* path = ResolvePath(fileName, resolved);
     if (path == NULL)
-        return INVALID_FILE_ATTRIBUTES;
+        return 0xFFFFFFFFu;
     return ::GetFileAttributesA(path);
 }
 
