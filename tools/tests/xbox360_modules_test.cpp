@@ -96,6 +96,76 @@ void TestRendererVertexFormats()
 }
 
 
+
+struct ProfileCallbackState
+{
+    bool called;
+    bool accepted;
+    int choice;
+    int extra;
+    unsigned int mask;
+};
+
+int ProfileSignInCallback(void* context, bool accepted, int choice, int extra)
+{
+    ProfileCallbackState* state = static_cast<ProfileCallbackState*>(context);
+    state->called = true;
+    state->accepted = accepted;
+    state->choice = choice;
+    state->extra = extra;
+    return 0;
+}
+
+void ProfileChangeCallback(void* context, bool, unsigned int mask)
+{
+    ProfileCallbackState* state = static_cast<ProfileCallbackState*>(context);
+    state->mask = mask;
+}
+
+void TestXboxOfflineProfile()
+{
+    CProfile profile;
+    profile.SetPlayerName(L"Local Player");
+    ProfileCallbackState callback = {false, false, -1, -1, 0};
+    profile.SetSignInChangeCallback(&ProfileChangeCallback, &callback);
+    profile.Initialise(NULL, NULL, 0, 0, 0, NULL, 0, NULL);
+    assert(profile.IsSignedIn(0));
+    assert(!profile.IsSignedInLive(0));
+    assert(!profile.IsGuest(0));
+    assert(profile.GetSignedInUsersMask() == 1u);
+    assert(profile.AllowedToPlayMultiplayer(0));
+    assert(profile.GetDisplayName(0) == L"Local Player");
+
+    PlayerUID offlineId(0);
+    profile.GetXUID(0, &offlineId, false);
+    assert((offlineId.flags & PlayerUID::FlagUuid) != 0);
+    bool hasIdentityByte = false;
+    for (size_t index = 0; index < sizeof(offlineId.uuid.data); ++index)
+        hasIdentityByte = hasIdentityByte || offlineId.uuid.data[index] != 0;
+    assert(hasIdentityByte);
+
+    profile.Tick();
+    assert(callback.mask == 1u);
+
+    profile.SignOutUser(0);
+    profile.Tick();
+    assert(!profile.IsSignedIn(0));
+    assert(profile.GetSignedInUsersMask() == 0u);
+    assert(!profile.AllowedToPlayMultiplayer(0));
+
+    callback.called = false;
+    callback.accepted = false;
+    callback.choice = -1;
+    callback.extra = -1;
+    assert(profile.RequestSignInUI(false, false, false, false, false,
+                                   &ProfileSignInCallback, &callback, -1) == 0);
+    profile.Tick();
+    assert(callback.called && callback.accepted);
+    assert(callback.choice == 0);
+    assert(profile.IsSignedIn(0));
+    assert(!profile.IsSignedInLive(0));
+}
+
 struct SaveCallbackState
 {
     bool called;
@@ -610,6 +680,7 @@ void TestFileSystemService()
 int main()
 {
     TestRendererVertexFormats();
+    TestXboxOfflineProfile();
     TestCStoragePersistence();
     TestEventModes();
     TestEventArrayAutomaticMode();
