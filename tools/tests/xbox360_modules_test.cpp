@@ -375,6 +375,23 @@ void TestCStoragePersistence()
     storage.Init(0, L"", savePath, 99, NULL, NULL, "", &noSpaceForSaveQuota);
     assert(!noSpaceForSaveQuota);
     assert(storage.EnoughSpaceForAMinSaveGame() == 1);
+    assert(storage.GetSaveDisabled() == 0);
+    assert(storage.GetSaveDeviceSelected(0) == 1);
+
+    char uniqueName[128] = {};
+    storage.SetSaveUniqueFilename(const_cast<char*>("world"));
+    assert(storage.GetSaveUniqueFilename(uniqueName) == 1);
+    assert(strcmp(uniqueName, "world") == 0);
+    assert(storage.GetSaveUniqueFileDir(uniqueName) == 1);
+    assert(strcmp(uniqueName, "world") == 0);
+
+    storage.SetSaveDisabled(true);
+    assert(storage.GetSaveDisabled() == 1);
+    SaveCallbackState disabledState = {false, true};
+    assert(storage.SaveSaveData(&SaveCallbackForTest, &disabledState)
+           == C4JStorage::ESaveGame_SaveFailed);
+    assert(disabledState.called && !disabledState.success);
+    storage.SetSaveDisabled(false);
 
     const char payload[] = "save-data-v1";
     char* allocation = static_cast<char*>(storage.AllocateSaveData(sizeof(payload) - 1));
@@ -458,6 +475,11 @@ void TestCStoragePersistence()
     assert(storage.DeleteSaveData(NULL, &SaveCallbackForTest, &deleteState)
            == C4JStorage::ESaveGame_DeleteComplete);
     assert(deleteState.called && deleteState.success);
+    SaveCallbackState renameState = {false, true};
+    assert(storage.RenameSaveData(0, const_cast<wchar_t*>(L"Renamed"),
+                                  &SaveCallbackForTest, &renameState)
+           == C4JStorage::ESaveGame_RenameFailed);
+    assert(renameState.called && !renameState.success);
     nowExists = true;
     assert(storage.DoesSaveExist(&nowExists) == 1 && !nowExists);
 
