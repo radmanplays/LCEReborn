@@ -9,6 +9,7 @@
 #include "platform/xbox360/TLSStorage.hpp"
 #include "platform/xbox360/Xbox360FileSystem.hpp"
 #include "platform/xbox360/Xbox360Graphics.hpp"
+#include "platform/xbox360/Renderer.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
 #include "platform/xbox360/Xbox360VertexFormat.hpp"
 #include "platform/xbox360/CInput.hpp"
@@ -76,6 +77,19 @@ int main()
     xbox360::ControllerState state;
     input.PollState(0, state);
     input.Shutdown();
+
+    Renderer renderer;
+    renderer.MatrixMode(0);
+    renderer.MatrixSetIdentity();
+    renderer.MatrixTranslate(2.0f, 3.0f, 4.0f);
+    float* model = renderer.MatrixGet(0);
+    if (model == NULL || model[12] != 2.0f || model[13] != 3.0f || model[14] != 4.0f)
+        return 1;
+    renderer.MatrixPush();
+    renderer.MatrixScale(2.0f, 2.0f, 2.0f);
+    renderer.MatrixPop();
+    if (renderer.GetUnsupportedDrawCallCount() != 0 || renderer.IsInitialised())
+        return 1;
 
     xbox360::XboxGraphicsService graphics;
     graphics.SetClearColor(0xFF101418u);
