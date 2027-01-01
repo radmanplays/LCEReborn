@@ -344,13 +344,17 @@ bool CProfile::CanViewPlayerCreatedContent(int quadrant, bool, PlayerUID*, unsig
 }
 
 bool CProfile::GetProfileAvatar(int, AvatarHandler, void*)
-{ return {}; }
+{
+    return false;
+}
 
 void CProfile::CancelProfileAvatarRequest()
 {}
 
-void CProfile::SetGetStringFunc(GetStringHandler)
-{}
+void CProfile::SetGetStringFunc(GetStringHandler handler)
+{
+    mGetStringHandler = handler;
+}
 
 void CProfile::SetPlayerListTitleID(int)
 {}
@@ -359,34 +363,62 @@ void CProfile::SetFatalTrophyErrorID(int)
 {}
 
 int CProfile::GetPrimaryPad()
-{ return 0; }
+{
+    return mPrimaryPad;
+}
 
-void CProfile::SetPrimaryPad(int)
-{}
+void CProfile::SetPrimaryPad(int pad)
+{
+    if (pad >= 0 && pad < 4)
+        mPrimaryPad = pad;
+}
 
 void CProfile::ClearGameUsers()
-{}
+{
+    for (int quadrant = 1; quadrant < 4; ++quadrant)
+        SignOutUser(quadrant);
+}
 
-wchar_t* CProfile::GetMiiName(int)
-{ return (wchar_t*)L"Player"; }
+wchar_t* CProfile::GetMiiName(int quadrant)
+{
+    static wchar_t empty[] = L"";
+    return IsSignedIn(quadrant) ? mProfiles[quadrant].name : empty;
+}
 
-wchar_t* CProfile::GetGamertag(int)
-{ return (wchar_t*)L"Player"; }
+wchar_t* CProfile::GetGamertag(int quadrant)
+{
+    return GetMiiName(quadrant);
+}
 
-std::wstring CProfile::GetDisplayName(int)
-{ return L"Player"; }
+std::wstring CProfile::GetDisplayName(int quadrant)
+{
+    return IsSignedIn(quadrant) ? std::wstring(mProfiles[quadrant].name) : std::wstring();
+}
 
 char* CProfile::GetNetworkAccountID()
-{ return {}; }
+{
+    return mNetworkAccountId;
+}
 
-void CProfile::SetSignInChangeCallback(SignInChangeHandler, void*)
-{}
+void CProfile::SetSignInChangeCallback(SignInChangeHandler handler, void* context)
+{
+    mSignInChangeHandler = handler;
+    mSignInChangeContext = context;
+}
 
-void CProfile::SetSignInChoicesComplete(bool, int, int)
-{}
+void CProfile::SetSignInChoicesComplete(bool accepted, int choice, int extra)
+{
+    mSignInChoicesAccepted = accepted;
+    mSignInChoice = choice;
+    mSignInChoiceExtra = extra;
+    mSignInChoicesPending = true;
+}
 
-void CProfile::SetNotificationsCallback(NotificationsHandler, void*)
-{}
+void CProfile::SetNotificationsCallback(NotificationsHandler handler, void* context)
+{
+    mNotificationsHandler = handler;
+    mNotificationsContext = context;
+}
 
 bool CProfile::RegionIsNorthAmerica()
 { return {}; }
@@ -395,31 +427,58 @@ bool CProfile::LocaleIsUSorCanada()
 { return {}; }
 
 int CProfile::GetLiveConnectionStatus()
-{ return {}; }
+{
+    return 0;
+}
 
 bool CProfile::IsSystemUIDisplayed()
-{ return {}; }
+{
+    return false;
+}
 
-void CProfile::SetProfileReadErrorCallback(ProfileReadErrorHandler, void*)
-{}
+void CProfile::SetProfileReadErrorCallback(ProfileReadErrorHandler handler, void* context)
+{
+    mProfileReadErrorHandler = handler;
+    mProfileReadErrorContext = context;
+}
 
 void CProfile::ResetProfileProcessState()
-{}
+{
+    mProfileProcessState = eProfileProcessState_Idle;
+}
 
 void CProfile::Tick()
-{}
+{
+    if (mSignInChoicesPending)
+    {
+        mSignInChoicesPending = false;
+        if (mSignInUIHandler != nullptr)
+            mSignInUIHandler(mSignInUIContext, mSignInChoicesAccepted, mSignInChoice, mSignInChoiceExtra);
+        if (mSignInChoicesHandler != nullptr)
+            mSignInChoicesHandler(mSignInChoicesAccepted ? mSignInChoice : -1);
+        mSignInUIHandler = nullptr;
+        mSignInUIContext = nullptr;
+    }
+    CheckForSignInChange();
+}
 
 void CProfile::RegisterAward(int, int, eAwardType, int, int)
 {}
 
 int CProfile::GetAwardId(int)
-{ return {}; }
+{
+    return -1;
+}
 
 eAwardType CProfile::GetAwardType(int)
-{ return {}; }
+{
+    return eAwardType_None;
+}
 
 bool CProfile::CanBeAwarded(int, int)
-{ return {}; }
+{
+    return false;
+}
 
 void CProfile::Award(int, int, bool)
 {}
@@ -427,8 +486,11 @@ void CProfile::Award(int, int, bool)
 bool CProfile::IsAwardsFlagSet(int, int)
 { return {}; }
 
-void CProfile::SetOnAwardHandler(AwardHandler, void*)
-{}
+void CProfile::SetOnAwardHandler(AwardHandler handler, void* context)
+{
+    mAwardHandler = handler;
+    mAwardContext = context;
+}
 
 void CProfile::Terminate()
 {}
@@ -454,53 +516,97 @@ void CProfile::SetCurrentGameActivity(int, int, bool)
 void CProfile::SetRichPresenceSettingFn(RichPresenceSettingHandler)
 {}
 
-void CProfile::SetFriendPresenceChangeCallback(FriendPresenceHandler, void*)
-{}
+void CProfile::SetFriendPresenceChangeCallback(FriendPresenceHandler handler, void* context)
+{
+    mFriendPresenceHandler = handler;
+    mFriendPresenceContext = context;
+}
 
-void CProfile::SetRichPresenceGetStringCallback(RichPresenceStringHandler)
-{}
+void CProfile::SetRichPresenceGetStringCallback(RichPresenceStringHandler handler)
+{
+    mRichPresenceStringHandler = handler;
+}
 
 void CProfile::SetFriendPresenceOnline(bool)
-{}
+{
+    mFriendPresenceOnline = false;
+}
 
 void CProfile::SetNetworkStatus(bool)
-{}
+{
+    mNetworkStatus = false;
+    mNetworkAvailable = false;
+    mFriendPresenceOnline = false;
+}
 
 void CProfile::SetNetworkStatusWithoutSigninChange(bool)
-{}
+{
+    mNetworkStatus = false;
+    mNetworkAvailable = false;
+    mFriendPresenceOnline = false;
+}
 
 void CProfile::TryToConnectOnline()
 {}
 
 unsigned int CProfile::GetSignedInUsersMask()
-{ return {}; }
+{
+    return mSignedInUsersMask;
+}
 
 void CProfile::RefreshChatAndContentRestrictions(ProfileReadErrorHandler, void*)
 {}
 
-bool CProfile::GetChatAndContentRestrictions(int, bool, bool*, bool*, int*)
-{ return {}; }
+bool CProfile::GetChatAndContentRestrictions(int, bool, bool* chatRestricted,
+                                                     bool* contentRestricted, int* age)
+{
+    if (chatRestricted != nullptr)
+        *chatRestricted = false;
+    if (contentRestricted != nullptr)
+        *contentRestricted = false;
+    if (age != nullptr)
+        *age = 0;
+    return true;
+}
 
-void CProfile::SetServiceID(char*)
-{}
+void CProfile::SetServiceID(char* serviceId)
+{
+    mServiceId = serviceId;
+}
 
 void CProfile::HandleNetworkTicket(int, void*)
 {}
 
-void CProfile::SetMinimumAge(int)
-{}
+void CProfile::SetMinimumAge(int age)
+{
+    mMinimumAge = age;
+}
 
-unsigned int CProfile::getUserID(int)
-{ return {}; }
+unsigned int CProfile::getUserID(int quadrant)
+{
+    return IsSignedIn(quadrant) ? static_cast<unsigned int>(quadrant + 1) : 0;
+}
 
-int CProfile::getQuadrant(ACTUuid&)
-{ return {}; }
+int CProfile::getQuadrant(ACTUuid& uuid)
+{
+    for (int quadrant = 0; quadrant < 4; ++quadrant)
+    {
+        if (IsSignedIn(quadrant)
+            && std::memcmp(mProfiles[quadrant].uuid.data, uuid.data, sizeof(uuid.data)) == 0)
+            return quadrant;
+    }
+    return -1;
+}
 
-void CProfile::SetSignInChoicesCallback(SignInChoicesHandler)
-{}
+void CProfile::SetSignInChoicesCallback(SignInChoicesHandler handler)
+{
+    mSignInChoicesHandler = handler;
+}
 
 bool CProfile::IsHasAchievementsFile(int)
-{ return {}; }
+{
+    return false;
+}
 
 void CProfile::SetSignInChange(bool changed)
 {
@@ -537,7 +643,9 @@ bool CProfile::PrimaryPlayerChanged()
 }
 
 bool CProfile::PrimaryPlayerHasSignedOutDialogBox(bool)
-{ return {}; }
+{
+    return false;
+}
 
 void CProfile::SetProfileProcessState(EProfileProcessState)
 {}
@@ -548,11 +656,21 @@ bool CProfile::IsValidPlayer(int)
 int CProfile::GetSlotId(int)
 { return {}; }
 
-const wchar_t* CProfile::getStringFromID(int)
-{ return {}; }
+const wchar_t* CProfile::getStringFromID(int stringId)
+{
+    if (mGetStringHandler != nullptr)
+    {
+        const wchar_t* text = mGetStringHandler(stringId);
+        if (text != nullptr)
+            return text;
+    }
+    return L"";
+}
 
-void CProfile::CreatePresenceString(int, std::wstring&)
-{}
+void CProfile::CreatePresenceString(int, std::wstring& text)
+{
+    text.clear();
+}
 
 void CProfile::SetPresenceString(int)
 {}
@@ -569,17 +687,27 @@ void CProfile::DebugPrintf(const char*, ...)
 void CProfile::SystemOnCreate()
 {}
 
-void CProfile::SetLeaderboardDisable(bool)
-{}
+void CProfile::SetLeaderboardDisable(bool disabled)
+{
+    mLeaderboardDisable = disabled;
+}
 
-void CProfile::CallSignInChangeCallback(bool)
-{}
+void CProfile::CallSignInChangeCallback(bool primaryChanged)
+{
+    if (mSignInChangeHandler != nullptr)
+        mSignInChangeHandler(mSignInChangeContext, primaryChanged, mSignedInUsersMask);
+}
 
 bool CProfile::AddAwardManagerTask(CAchievements*)
-{ return {}; }
+{
+    return false;
+}
 
-int CProfile::GetRegistrationId(int) const
-{ return {}; }
+int CProfile::GetRegistrationId(int achievementId) const
+{
+    return achievementId >= 0 && achievementId < kAwardCount
+        ? mAwardRegistrations[achievementId].registrationId : -1;
+}
 
 void CProfile::OnSignout(int)
 {}
@@ -588,25 +716,39 @@ void CProfile::OnSignin(int)
 {}
 
 CAchievements* CProfile::getAchievements(int)
-{ return {}; }
+{
+    return nullptr;
+}
 
-CAchievements* CProfile::getAchievementsByPad(int) const
-{ return {}; }
+CAchievements* CProfile::getAchievementsByPad(int quadrant) const
+{
+    return ValidQuadrant(quadrant) ? mAchievementsByPad[quadrant] : nullptr;
+}
 
 bool CProfile::callAwardManagerCallback(int, int) const
-{ return {}; }
+{
+    return false;
+}
 
 CAchievements* CProfile::nextAwardManagerTask()
-{ return {}; }
+{
+    return nullptr;
+}
 
 void CProfile::EnterInitSaveDirCS()
-{}
+{
+    EnterCriticalSection(&mInitSaveDirCriticalSection);
+}
 
 void CProfile::LeaveInitSaveDirCS()
-{}
+{
+    LeaveCriticalSection(&mInitSaveDirCriticalSection);
+}
 
 bool CProfile::initSaveDirectory(unsigned char)
-{ return {}; }
+{
+    return false;
+}
 
 void CProfile::readAwardManagerFile(CAchievements*)
 {}
@@ -615,7 +757,9 @@ void CProfile::writeAwardManagerFile(CAchievements*)
 {}
 
 int CProfile::AwardManagerThreadProc(void*)
-{ return {}; }
+{
+    return 0;
+}
 
 void CProfile::AwardManagerOnCreate()
 {}
@@ -630,22 +774,63 @@ int CProfile::CreateAvatarTexture(int)
 { return {}; }
 
 std::wstring CProfile::LocalPlayerName()
-{ return {}; }
+{
+    return L"Player";
+}
 
 void CProfile::SetPlayerName(const std::wstring& name)
-{}
+{
+    std::wstring trimmed = name;
+    size_t first = 0;
+    while (first < trimmed.size() && (trimmed[first] == L' ' || trimmed[first] == L'\\t'))
+        ++first;
+    while (trimmed.size() > first
+           && (trimmed.back() == L' ' || trimmed.back() == L'\\t'))
+        trimmed.pop_back();
+    trimmed.erase(0, first);
+    if (trimmed.empty())
+        trimmed = L"Player";
+    if (trimmed.size() > kMaxPlayerNameLength)
+        trimmed.resize(kMaxPlayerNameLength);
+    mPlayerName = trimmed;
+}
 
-void CProfile::ProfilePickerClosed(int pad, const PcPlayerProfile* chosen)
-{}
+void CProfile::ProfilePickerClosed(int pad, const PcPlayerProfile*)
+{
+    if (pad == mPickerPad)
+    {
+        mPickerPad = -1;
+        SetSignInChoicesComplete(false, -1, pad);
+    }
+}
 
-ACTUuid CProfile::LocalPlayerUuid(const std::wstring&)
-{ return {}; }
+ACTUuid CProfile::LocalPlayerUuid(const std::wstring& name)
+{
+    unsigned long long high = 0x6c62272e07bb0142ULL;
+    unsigned long long low = 0x62b821756295c58dULL;
+    for (std::wstring::size_type index = 0; index < name.size(); ++index)
+    {
+        low ^= static_cast<unsigned int>(name[index]);
+        MultiplyFnv128(high, low);
+    }
+    ACTUuid result = {};
+    for (int index = 0; index < 8; ++index)
+    {
+        result.data[index] = static_cast<unsigned char>(high >> (56 - index * 8));
+        result.data[index + 8] = static_cast<unsigned char>(low >> (56 - index * 8));
+    }
+    return result;
+}
 
 
 CProfile::CONTEXTVAL::CONTEXTVAL()
+    : std::unordered_map<int, int>(11)
 {
 }
 
 CProfile::PROFILE_DETAILS::PROFILE_DETAILS()
+    : signedIn(false), signingIn(false), onlineAccount(false), state(0)
 {
+    std::memset(&uuid, 0, sizeof(uuid));
+    std::memset(name, 0, sizeof(name));
 }
