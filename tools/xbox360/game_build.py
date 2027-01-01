@@ -78,6 +78,7 @@ PLATFORM_SOURCE_CANDIDATES = [
     "source/platform/xbox360/TLSStorage.cpp",
     "source/platform/xbox360/CriticalSection.cpp",
     "source/platform/xbox360/Renderer.cpp",
+    "source/platform/xbox360/PlatformSoundEngineImpl.cpp",
     "source/platform/xbox360/Xbox360Platform.cpp",
     "source/platform/xbox360/Xbox360Input.cpp",
     "source/platform/xbox360/Xbox360Graphics.cpp",
