@@ -11,7 +11,7 @@ def main() -> int:
     module_makefile = (ROOT / "source/platform/xbox360/modules_test/Makefile").read_text()
     oxdk_workflow = (ROOT / ".github/workflows/oxdk-xbox360.yml").read_text()
 
-    assert "#elif LCE_PLATFORM_XBOX360\n#include <xtl.h>\n#include <winsockx.h>" in socket
+    assert "#elif LCE_PLATFORM_XBOX360\n#include <xtl.h>\n#include <winsockx.h>\n#include <xnet.h>" in socket
     assert "XNetStartup(&parameters)" in socket
     assert "XNET_STARTUP_BYPASS_SECURITY" in socket
     assert "WSAStartup(MAKEWORD(2, 2), &data)" in socket
