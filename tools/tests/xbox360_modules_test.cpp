@@ -57,6 +57,31 @@ bool WaitForFlag(const std::atomic<int>& flag, int expected)
 
 void TestRendererVertexFormats()
 {
+    xbox360::TerrainVertex packed[4] = {
+        {1024, -2048, 3072, 0xFC00u, 4096, -8192, 0xA55Au, -16},
+        {-1024, 0, 512, 0x03E0u, 8192, 0, 0x5AA5u, -16},
+        {0, 1024, -512, 0x001Fu, -4096, 4096, 0xFFFFu, -16},
+        {2048, 2048, 2048, 0x8000u, 0, 0, 0x0000u, -16}
+    };
+    xbox360::ExpandedTerrainVertex expanded[4];
+    assert(xbox360::DecodeTerrainVertices(packed, 4, expanded, 4));
+    assert(expanded[0].x == 1.0f && expanded[0].y == -2.0f && expanded[0].z == 3.0f);
+    assert(expanded[0].u == 0.5f && expanded[0].v == -1.0f);
+    assert(expanded[0].packedColor == 0xFC00u && expanded[0].packedLight == 0xA55Au);
+    assert(expanded[0].baseXOffset == -16);
+    assert(!xbox360::DecodeTerrainVertices(packed, 4, expanded, 3));
+    assert(!xbox360::DecodeTerrainVertices(NULL, 4, expanded, 4));
+
+    uint16_t quadIndices[12] = {};
+    size_t generatedIndices = 0;
+    assert(xbox360::BuildQuadTriangleIndices(8, quadIndices, 12, generatedIndices));
+    assert(generatedIndices == 12);
+    const uint16_t expectedQuadIndices[12] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+    assert(memcmp(quadIndices, expectedQuadIndices, sizeof(expectedQuadIndices)) == 0);
+    assert(!xbox360::BuildQuadTriangleIndices(7, quadIndices, 12, generatedIndices));
+    assert(!xbox360::BuildQuadTriangleIndices(8, quadIndices, 11, generatedIndices));
+    assert(xbox360::BuildQuadTriangleIndices(0, NULL, 0, generatedIndices));
+    assert(generatedIndices == 0);
     xbox360::VertexLayout layout;
     assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_Default, layout));
     assert(layout.stride == 32 && !layout.compact && !layout.hasLayerData);
