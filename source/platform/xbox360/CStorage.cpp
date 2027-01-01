@@ -339,22 +339,22 @@ std::string CStorage::GetPacksFolder()
 std::string CStorage::GetPackCacheFolder()
 { return {}; }
 
-int CStorage::AddInstalledPack(const char* path, const char* name)
+int CStorage::AddInstalledPack(const char*, const char*)
 { return {}; }
 
 void CStorage::ForgetServerPacks()
 {}
 
-bool CStorage::ListFiles(const std::string& root, std::vector<std::string>& paths, std::vector<unsigned long long>& sizes)
+bool CStorage::ListFiles(const std::string&, std::vector<std::string>&, std::vector<unsigned long long>&)
 { return {}; }
 
-bool CStorage::DeletePath(const std::string& path)
+bool CStorage::DeletePath(const std::string&)
 { return {}; }
 
-bool CStorage::RenamePath(const std::string& from, const std::string& to)
+bool CStorage::RenamePath(const std::string&, const std::string&)
 { return {}; }
 
-bool CStorage::CreateDirectories(const std::string& path)
+bool CStorage::CreateDirectories(const std::string&)
 { return {}; }
 
 void CStorage::DisplaySavingMessages()
@@ -441,7 +441,7 @@ void CStorage::TickSaveGame()
 void CStorage::AddInstalled(CONTENT_DATA&)
 {}
 
-void CStorage::AddPack(const std::string&, unsigned char, const char* label)
+void CStorage::AddPack(const std::string&, unsigned char, const char*)
 {}
 
 unsigned int CStorage::EnumerateLocalDLCPackages()
