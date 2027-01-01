@@ -4,18 +4,18 @@ Date: 2027-01-01
 
 ## Scope of this change
 
-This change does not copy source files or comment blocks from the older private LCE repository. It corrects the right-stick direction-bit mapping in the existing LCEReborn Xbox 360 input adapter and adds regression tests.
+No source files or comment blocks were copied from the older private LCE repository. The older implementation was inspected as a behavioral reference, but its controller bit layout is not identical to the newer LCEReborn layout.
 
-The compatibility mapping is:
+The newer engine defines the right-stick action bits in `source/game/core/GameSettings.hpp` as:
 
 | Physical direction | Digital action bit |
 | --- | ---: |
-| Right stick down | 16 |
-| Right stick up | 17 |
-| Right stick right | 18 |
-| Right stick left | 19 |
+| Right stick right | 16 |
+| Right stick left | 17 |
+| Right stick down | 18 |
+| Right stick up | 19 |
 
-Previously, the adapter assigned the right-stick X axis to the up/down bits and the Y axis to the left/right bits. The adapter now uses the expected axis/direction pairing. The tests exercise all four directions through the fake controller service.
+The older repository uses a different ordering for those four values. Copying the older constants literally would break the newer engine's `GameSettings` bindings. The Xbox 360 adapter therefore retains the newer engine's bit contract, and the host regression suite now tests all four directions through the fake controller service.
 
 ## Legacy components deliberately not transplanted
 
@@ -39,4 +39,4 @@ The XDK is not committed by this change and must not be added to this repository
 
 ## Verification boundary
 
-The controller mapping regression tests use the existing fake XInput implementation and do not require a Microsoft SDK. This change does not claim that the full game target builds, that the game is playable, or that the complete platform backend is finished.
+The host regression tests use the existing fake XInput and graphics headers. They do not require the Microsoft SDK. The OXDK native build is a separate check and still requires the externally supplied SDK. Neither test path constitutes an emulator or console runtime test.

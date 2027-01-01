@@ -38,6 +38,9 @@ jobs:
             build-essential cmake git ninja-build python3
           df -h /
 
+      - name: Run SDK-independent platform regression tests
+        run: python3 tools/tests/run_xbox360_portable_tests.py
+
       - name: Check out OXDK
         run: |
           git clone --depth 1 https://github.com/Horrible-Dev/OXDK.git "$OXDK_DIR"
