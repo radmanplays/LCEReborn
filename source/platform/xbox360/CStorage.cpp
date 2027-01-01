@@ -143,7 +143,7 @@ int CStorage::DoesSaveExist(bool* exists)
 }
 
 int CStorage::EnoughSpaceForAMinSaveGame()
-{ return {}; }
+{ return 1; }
 
 C4JStorage::ESaveGameState CStorage::GetSaveState()
 { return C4JStorage::ESaveGame_Idle; }
