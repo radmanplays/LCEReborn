@@ -254,7 +254,7 @@ int ThumbnailCallbackForTest(void* context, unsigned char*, unsigned int size)
     return 0;
 }
 
-struct ProfileCallbackState
+struct OfflineOptionsCallbackState
 {
     bool defaultCalled;
     bool dataCalled;
@@ -264,7 +264,7 @@ struct ProfileCallbackState
 
 int DefaultOptionsCallbackForTest(void* context, C4JStorage::PROFILESETTINGS*, int profile)
 {
-    ProfileCallbackState* state = static_cast<ProfileCallbackState*>(context);
+    OfflineOptionsCallbackState* state = static_cast<OfflineOptionsCallbackState*>(context);
     state->defaultCalled = true;
     state->profile = profile;
     return 0;
@@ -273,7 +273,7 @@ int DefaultOptionsCallbackForTest(void* context, C4JStorage::PROFILESETTINGS*, i
 int OptionsDataCallbackForTest(void* context, int profile, unsigned short,
                                C4JStorage::eOptionsCallback status)
 {
-    ProfileCallbackState* state = static_cast<ProfileCallbackState*>(context);
+    OfflineOptionsCallbackState* state = static_cast<OfflineOptionsCallbackState*>(context);
     state->dataCalled = true;
     state->profile = profile;
     state->status = status;
@@ -447,7 +447,7 @@ void TestCStoragePersistence()
     unsigned int profileDefaults[4] = {};
     unsigned int profileChangedMask = 0;
     storage.InitialiseProfileData(0x22, 4, 4, profileDefaults, 32, &profileChangedMask);
-    ProfileCallbackState profileState = {
+    OfflineOptionsCallbackState profileState = {
         false, false, -1, C4JStorage::eOptions_Callback_Idle
     };
     storage.SetDefaultOptionsCallback(&DefaultOptionsCallbackForTest, &profileState);
