@@ -190,7 +190,21 @@ int CProfile::SignInAs(int pad, const PcPlayerProfile*)
 
     std::wstring playerName = mPlayerName.empty() ? std::wstring(L"Player") : mPlayerName;
     if (quadrant > 0)
-        playerName += L" (" + std::to_wstring(quadrant + 1) + L")";
+    {
+        unsigned int value = static_cast<unsigned int>(quadrant + 1);
+        wchar_t digits[16];
+        unsigned int digitCount = 0;
+        do
+        {
+            digits[digitCount++] = static_cast<wchar_t>(L'0' + value % 10);
+            value /= 10;
+        } while (value != 0 && digitCount < sizeof(digits) / sizeof(digits[0]));
+
+        playerName += L" (";
+        while (digitCount > 0)
+            playerName += digits[--digitCount];
+        playerName += L')';
+    }
     if (playerName.size() > kMaxPlayerNameLength)
         playerName.resize(kMaxPlayerNameLength);
 
