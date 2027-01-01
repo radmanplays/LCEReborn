@@ -4,6 +4,8 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
+#include <algorithm>
 
 CStorage::CStorage()
 {}
@@ -20,6 +22,55 @@ static char g_xboxSavePath[512] = "save.dat";
 static void* g_xboxSaveData = nullptr;
 static unsigned int g_xboxSaveSize = 0;
 static unsigned int g_xboxSaveCapacity = 0;
+
+static std::vector<CONTENT_DATA> g_xboxInstalledPacks;
+
+namespace
+{
+bool ListXboxFilesRecursive(const std::string& folder, const std::string& prefix, unsigned int depth,
+                            std::vector<std::string>& paths, std::vector<unsigned long long>& sizes)
+{
+    if (depth > 32)
+        return false;
+
+    int directory = 0;
+    if (!LceXboxOpenDir(folder.c_str(), &directory))
+        return false;
+
+    bool success = true;
+    FSDirEntry entry;
+    while (LceXboxReadDir(&directory, &entry))
+    {
+        if (std::strcmp(entry.name, ".") == 0 || std::strcmp(entry.name, "..") == 0)
+            continue;
+
+        const std::string relative = prefix.empty() ? entry.name : prefix + "/" + entry.name;
+        const std::string fullPath = folder + "/" + entry.name;
+        if (relative.size() >= 512 || fullPath.size() >= 512)
+        {
+            success = false;
+            break;
+        }
+
+        if (entry.isDirectory)
+        {
+            if (!ListXboxFilesRecursive(fullPath, relative, depth + 1, paths, sizes))
+            {
+                success = false;
+                break;
+            }
+        }
+        else
+        {
+            paths.push_back(relative);
+            sizes.push_back(static_cast<unsigned long long>(entry.size));
+        }
+    }
+
+    LceXboxCloseDir(&directory);
+    return success;
+}
+}
 
 void CStorage::Init(unsigned int, const wchar_t*, const char* fileName, int, SavingMessageCallback, void*, const char*, bool* exists)
 {
@@ -339,23 +390,53 @@ std::string CStorage::GetPacksFolder()
 std::string CStorage::GetPackCacheFolder()
 { return {}; }
 
-int CStorage::AddInstalledPack(const char*, const char*)
-{ return {}; }
+int CStorage::AddInstalledPack(const char* path, const char* name)
+{
+    if (path == nullptr || path[0] == '\0')
+        return -1;
+    const size_t index = g_xboxInstalledPacks.size();
+    AddPack(path, static_cast<unsigned char>(EPackSource_Server), name);
+    return g_xboxInstalledPacks.size() > index ? static_cast<int>(index) : -1;
+}
 
 void CStorage::ForgetServerPacks()
-{}
+{
+    g_xboxInstalledPacks.erase(
+        std::remove_if(g_xboxInstalledPacks.begin(), g_xboxInstalledPacks.end(),
+                       [](const CONTENT_DATA& pack) { return pack.source == EPackSource_Server; }),
+        g_xboxInstalledPacks.end());
+    for (size_t index = 0; index < g_xboxInstalledPacks.size(); ++index)
+        g_xboxInstalledPacks[index].index = static_cast<int>(index);
+}
 
-bool CStorage::ListFiles(const std::string&, std::vector<std::string>&, std::vector<unsigned long long>&)
-{ return {}; }
+bool CStorage::ListFiles(const std::string& root, std::vector<std::string>& paths,
+                         std::vector<unsigned long long>& sizes)
+{
+    paths.clear();
+    sizes.clear();
+    if (root.empty() || !ListXboxFilesRecursive(root, std::string(), 0, paths, sizes))
+    {
+        paths.clear();
+        sizes.clear();
+        return false;
+    }
+    return true;
+}
 
-bool CStorage::DeletePath(const std::string&)
-{ return {}; }
+bool CStorage::DeletePath(const std::string& path)
+{
+    return !path.empty() && XboxRemoveAll(path.c_str());
+}
 
-bool CStorage::RenamePath(const std::string&, const std::string&)
-{ return {}; }
+bool CStorage::RenamePath(const std::string& from, const std::string& to)
+{
+    return !from.empty() && !to.empty() && XboxRename(from.c_str(), to.c_str());
+}
 
-bool CStorage::CreateDirectories(const std::string&)
-{ return {}; }
+bool CStorage::CreateDirectories(const std::string& path)
+{
+    return !path.empty() && XboxFileSystemServiceInstance().CreateDirectories(path.c_str()).Succeeded();
+}
 
 void CStorage::DisplaySavingMessages()
 {}
@@ -441,8 +522,21 @@ void CStorage::TickSaveGame()
 void CStorage::AddInstalled(CONTENT_DATA&)
 {}
 
-void CStorage::AddPack(const std::string&, unsigned char, const char*)
-{}
+void CStorage::AddPack(const std::string& path, unsigned char source, const char* label)
+{
+    if (path.empty() || path.size() >= sizeof(CONTENT_DATA::path))
+        return;
+
+    CONTENT_DATA entry;
+    std::memset(&entry, 0, sizeof(entry));
+    entry.state = 1;
+    entry.source = source;
+    entry.index = static_cast<int>(g_xboxInstalledPacks.size());
+    std::memcpy(entry.path, path.c_str(), path.size() + 1);
+    if (label != nullptr)
+        std::strncpy(entry.name, label, sizeof(entry.name) - 1);
+    g_xboxInstalledPacks.push_back(entry);
+}
 
 unsigned int CStorage::EnumerateLocalDLCPackages()
 { return {}; }
