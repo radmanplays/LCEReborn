@@ -56,6 +56,7 @@ def main() -> int:
             [
                 *COMMON_FLAGS,
                 "-pthread",
+                "-Wno-unused-parameter",
                 "-DLCE_PLATFORM_XBOX360=1",
                 "-I",
                 str(ROOT / "source"),
@@ -75,7 +76,9 @@ def main() -> int:
                 ROOT / "source/platform/xbox360/FileApi.cpp",
                 ROOT / "source/platform/xbox360/FileSystem.cpp",
                 ROOT / "source/platform/xbox360/CInput.cpp",
+                ROOT / "source/platform/xbox360/CProfile.cpp",
                 ROOT / "source/platform/xbox360/CStorage.cpp",
+                ROOT / "tools/tests/xbox360_profile_test_support.cpp",
                 ROOT / "source/platform/xbox360/Xbox360Platform.cpp",
                 ROOT / "tools/tests/xbox360_modules_test.cpp",
             ],
