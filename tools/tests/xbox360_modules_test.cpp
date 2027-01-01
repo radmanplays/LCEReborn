@@ -7,7 +7,7 @@
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
 #include "platform/xbox360/Renderer.hpp"
-#include "platform/xbox360/PlatformSoundEngineImpl.cpp"
+#include "game/client/audio/PlatformSoundEngineImpl.hpp"
 #include "platform/xbox360/CStorage.hpp"
 #include "platform/xbox360/Xbox360VertexFormat.hpp"
 
@@ -27,7 +27,6 @@
 #include "platform/xbox360/CProfile.hpp"
 #include "platform/xbox360/CStorage.hpp"
 
-C4JStorage* gStorage = NULL;
 
 long InterlockedCompareExchangeRelease(volatile long* destination, long exchange, long comparand);
 long long InterlockedCompareExchangeRelease64(volatile long long* destination, long long exchange, long long comparand);
