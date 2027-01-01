@@ -78,17 +78,18 @@ int main()
     input.PollState(0, state);
     input.Shutdown();
 
-    Renderer renderer;
-    renderer.MatrixMode(0);
-    renderer.MatrixSetIdentity();
-    renderer.MatrixTranslate(2.0f, 3.0f, 4.0f);
-    float* model = renderer.MatrixGet(0);
+    if (gRenderer == NULL || gRendererInstance != gRenderer)
+        return 1;
+    gRenderer->MatrixMode(0);
+    gRenderer->MatrixSetIdentity();
+    gRenderer->MatrixTranslate(2.0f, 3.0f, 4.0f);
+    float* model = gRenderer->MatrixGet(0);
     if (model == NULL || model[12] != 2.0f || model[13] != 3.0f || model[14] != 4.0f)
         return 1;
-    renderer.MatrixPush();
-    renderer.MatrixScale(2.0f, 2.0f, 2.0f);
-    renderer.MatrixPop();
-    if (renderer.GetUnsupportedDrawCallCount() != 0 || renderer.IsInitialised())
+    gRenderer->MatrixPush();
+    gRenderer->MatrixScale(2.0f, 2.0f, 2.0f);
+    gRenderer->MatrixPop();
+    if (gRenderer->GetUnsupportedDrawCallCount() != 0 || gRenderer->IsInitialised())
         return 1;
 
     xbox360::XboxGraphicsService graphics;
