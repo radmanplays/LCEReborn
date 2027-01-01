@@ -211,11 +211,6 @@ int CProfile::SignInAs(int pad, const PcPlayerProfile*)
     return quadrant;
 }
 
-std::vector<PcPlayerProfile> CProfile::UnusedLauncherProfiles()
-{
-    return std::vector<PcPlayerProfile>();
-}
-
 ACTUuid CProfile::UuidFromHex(const std::string& hex)
 {
     ACTUuid result = {};
@@ -783,10 +778,9 @@ void CProfile::SetPlayerName(const std::wstring& name)
 {
     std::wstring trimmed = name;
     size_t first = 0;
-    while (first < trimmed.size() && (trimmed[first] == L' ' || trimmed[first] == L'\\t'))
+    while (first < trimmed.size() && trimmed[first] == L' ')
         ++first;
-    while (trimmed.size() > first
-           && (trimmed.back() == L' ' || trimmed.back() == L'\\t'))
+    while (trimmed.size() > first && trimmed.back() == L' ')
         trimmed.pop_back();
     trimmed.erase(0, first);
     if (trimmed.empty())
