@@ -16,7 +16,7 @@ void CProfile::SetLockedProfile(int)
 {}
 
 bool CProfile::IsSignedIn(int)
-{ return {}; }
+{ return true; }
 
 bool CProfile::IsSignedInLive(int)
 { return {}; }
@@ -25,7 +25,7 @@ bool CProfile::IsSigningIn(int)
 { return {}; }
 
 bool CProfile::IsGuest(int)
-{ return {}; }
+{ return true; }
 
 int CProfile::RequestSignInUI(bool, bool, bool, bool, bool, SignInUIHandler, void*, int)
 { return {}; }
@@ -63,8 +63,11 @@ void CProfile::SetPrimaryPlayerChanged(bool)
 int CProfile::QuerySigninStatus()
 { return {}; }
 
-void CProfile::GetXUID(int, PlayerUID*, bool)
-{}
+void CProfile::GetXUID(int, PlayerUID* pXuid, bool)
+{
+    if (pXuid)
+        *pXuid = PlayerUID(0);
+}
 
 int CProfile::AreXUIDSEqual(PlayerUID, PlayerUID)
 { return {}; }
@@ -94,7 +97,7 @@ void CProfile::SetFatalTrophyErrorID(int)
 {}
 
 int CProfile::GetPrimaryPad()
-{ return {}; }
+{ return 0; }
 
 void CProfile::SetPrimaryPad(int)
 {}
@@ -103,13 +106,13 @@ void CProfile::ClearGameUsers()
 {}
 
 wchar_t* CProfile::GetMiiName(int)
-{ return {}; }
+{ return (wchar_t*)L"Player"; }
 
 wchar_t* CProfile::GetGamertag(int)
-{ return {}; }
+{ return (wchar_t*)L"Player"; }
 
 std::wstring CProfile::GetDisplayName(int)
-{ return {}; }
+{ return L"Player"; }
 
 char* CProfile::GetNetworkAccountID()
 { return {}; }

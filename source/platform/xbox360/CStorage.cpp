@@ -1,4 +1,8 @@
 #include "platform/xbox360/CStorage.hpp"
+#include "platform/xbox360/FileApi.hpp"
+
+#include <cstdlib>
+#include <cstring>
 
 CStorage::CStorage()
 {}
@@ -9,11 +13,22 @@ CStorage::~CStorage()
 void CStorage::Tick()
 {}
 
-void CStorage::Init(unsigned int, const wchar_t*, const char*, int, SavingMessageCallback, void*, const char*, bool*)
-{}
+static char g_xboxSavePath[512] = "save.dat";
+static void* g_xboxSaveData = nullptr;
+static unsigned int g_xboxSaveSize = 0;
 
-void CStorage::SetGameSaveFolderTitle(const wchar_t*)
-{}
+void CStorage::Init(unsigned int, const wchar_t*, const char*, int, SavingMessageCallback, void*, const char*, bool*)
+{
+    // Real Xbox storage is file-based through the XDK file wrappers above.
+}
+
+void CStorage::SetGameSaveFolderTitle(const wchar_t* title)
+{
+    if (title)
+    {
+        // Keep a simple local save path; real title-specific folders are future work.
+    }
+}
 
 void CStorage::SetSaveCacheFolderTitle(const wchar_t*)
 {}
@@ -45,14 +60,18 @@ unsigned char CStorage::GetSaveDisabled()
 void CStorage::ResetSaveData()
 {}
 
-int CStorage::DoesSaveExist(bool*)
-{ return {}; }
+int CStorage::DoesSaveExist(bool* exists)
+{
+    if (exists)
+        *exists = (GetFileAttributesA(g_xboxSavePath) != INVALID_FILE_ATTRIBUTES);
+    return 1;
+}
 
 int CStorage::EnoughSpaceForAMinSaveGame()
 { return {}; }
 
 C4JStorage::ESaveGameState CStorage::GetSaveState()
-{ return {}; }
+{ return C4JStorage::ESaveGame_Idle; }
 
 int CStorage::GetSavesInfo(int, SavesInfoCallback, void*, const char*)
 { return {}; }
@@ -66,14 +85,40 @@ void CStorage::ClearSavesInfo()
 C4JStorage::ESaveGameState CStorage::LoadSaveDataThumbnail(SAVE_INFO*, int (*)(void*, unsigned char*, unsigned int), void*)
 { return {}; }
 
-C4JStorage::ESaveGameState CStorage::LoadSaveData(SAVE_INFO*, LoadCallback, void*)
-{ return {}; }
+C4JStorage::ESaveGameState CStorage::LoadSaveData(SAVE_INFO*, LoadCallback callback, void* param)
+{
+    int file = LceXboxCreateFileA(g_xboxSavePath, 0x80000000u, 0, nullptr, 3, 0, 0);
+    if (file == INVALID_HANDLE_VALUE)
+        return C4JStorage::ESaveGame_LoadFailed;
+    unsigned int high = 0;
+    unsigned int size = GetFileSize(file, &high);
+    if (size == INVALID_FILE_SIZE)
+    {
+        LceXboxCloseHandle(file);
+        return C4JStorage::ESaveGame_LoadFailed;
+    }
+    if (g_xboxSaveData)
+        std::free(g_xboxSaveData);
+    g_xboxSaveData = std::malloc(size ? size : 1);
+    g_xboxSaveSize = size;
+    unsigned int read = 0;
+    LceXboxReadFile(file, g_xboxSaveData, size, &read, nullptr);
+    LceXboxCloseHandle(file);
+    if (callback)
+        callback(param, g_xboxSaveData, size);
+    return C4JStorage::ESaveGame_LoadComplete;
+}
 
 int CStorage::GetSaveSize()
 { return {}; }
 
-void CStorage::GetSaveData(void*, unsigned int*)
-{}
+void CStorage::GetSaveData(void* destination, unsigned int* size)
+{
+    if (size)
+        *size = g_xboxSaveSize;
+    if (destination && g_xboxSaveData)
+        std::memcpy(destination, g_xboxSaveData, g_xboxSaveSize);
+}
 
 int CStorage::GetSaveUniqueNumber(int*)
 { return {}; }
@@ -90,11 +135,19 @@ int CStorage::GetSaveUniqueFileDir(char*)
 void CStorage::SetSaveTitle(const wchar_t*)
 {}
 
-void* CStorage::AllocateSaveData(unsigned int)
-{ return {}; }
+void* CStorage::AllocateSaveData(unsigned int size)
+{
+    if (g_xboxSaveData)
+        std::free(g_xboxSaveData);
+    g_xboxSaveData = std::malloc(size ? size : 1);
+    g_xboxSaveSize = size;
+    return g_xboxSaveData;
+}
 
-void CStorage::SetSaveDataSize(unsigned int)
-{}
+void CStorage::SetSaveDataSize(unsigned int size)
+{
+    g_xboxSaveSize = size;
+}
 
 void CStorage::GetDefaultSaveImage(unsigned char**, unsigned int*)
 {}
@@ -105,8 +158,18 @@ void CStorage::GetDefaultSaveThumbnail(unsigned char**, unsigned int*)
 void CStorage::SetSaveImages(unsigned char*, unsigned int, unsigned char*, unsigned int, unsigned char*, unsigned int)
 {}
 
-C4JStorage::ESaveGameState CStorage::SaveSaveData(SaveCallback, void*)
-{ return {}; }
+C4JStorage::ESaveGameState CStorage::SaveSaveData(SaveCallback callback, void* param)
+{
+    int file = LceXboxCreateFileA(g_xboxSavePath, 0x40000000u, 0, nullptr, 2, 0, 0);
+    if (file == INVALID_HANDLE_VALUE)
+        return C4JStorage::ESaveGame_SaveFailed;
+    unsigned int written = 0;
+    LceXboxWriteFile(file, g_xboxSaveData, g_xboxSaveSize, &written, nullptr);
+    LceXboxCloseHandle(file);
+    if (callback)
+        callback(param);
+    return C4JStorage::ESaveGame_SaveComplete;
+}
 
 void CStorage::ContinueIncompleteOperation()
 {}
