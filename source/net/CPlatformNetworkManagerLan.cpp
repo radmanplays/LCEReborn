@@ -744,6 +744,26 @@ int CPlatformNetworkManagerLan::FindAndJoinGame(int userIndexMask, int, EMiniGam
 {
     FriendSessionInfo selected;
     bool found = false;
+#if LCE_PLATFORM_XBOX360
+    if (attributeCount != 0)
+        return 1;
+    (void)attributeValues;
+    (void)attributeIds;
+    const std::vector<lcenet::LanSession> sessions = m_scanner.Sessions();
+    EnterCriticalSection(&m_lock);
+    for (unsigned int index = 0; index < sessions.size() && !found; ++index)
+    {
+        const lcenet::LanSession& session = sessions[index];
+        const GameSessionData& data = session.session.data;
+        if (!data.m_bPublicGame
+            || (miniGameId != eMiniGameId_Any && data.m_miniGameId != (unsigned int)miniGameId))
+            continue;
+        selected.m_sessionId = RememberLanSession(session);
+        selected.m_searchResult.m_sessionId = selected.m_sessionId;
+        found = true;
+    }
+    LeaveCriticalSection(&m_lock);
+#else
     EnterCriticalSection(&m_lock);
     for (unsigned int index = 0; index < g_liveEntries.size() && !found; ++index)
     {
@@ -760,6 +780,7 @@ int CPlatformNetworkManagerLan::FindAndJoinGame(int userIndexMask, int, EMiniGam
         found = true;
     }
     LeaveCriticalSection(&m_lock);
+#endif
     if (!found)
         return 1;
     return JoinGame(&selected, userIndexMask, 0, true);

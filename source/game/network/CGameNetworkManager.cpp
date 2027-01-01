@@ -996,10 +996,12 @@ int CGameNetworkManager::JoinServerAddress(const std::string& address)
 int CGameNetworkManager::FindAndJoinGame(int userIndexMask, EMiniGameId miniGameId, unsigned int attributeCount,
                                          unsigned int* attributeValues, unsigned int* attributeIds)
 {
+#if !LCE_PLATFORM_XBOX360
     if (!gProfile->IsSignedInLive(gProfile->GetPrimaryPad()))
     {
         return 3;
     }
+#endif
     gApp.SetTutorialMode(false, boost::shared_ptr<Player>());
     sInstance.SetLocalGame(false);
     int lockedProfile = gProfile->GetLockedProfile();

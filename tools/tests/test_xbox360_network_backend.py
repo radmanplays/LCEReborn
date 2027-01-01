@@ -22,6 +22,10 @@ def main() -> int:
 
     assert "#if LCE_PLATFORM_XBOX360\n    (void)onlineGame;\n    SetLocalGame(true);" in manager
     assert "return lcenet::LocalAddress(address);" in manager
+    assert "const std::vector<lcenet::LanSession> sessions = m_scanner.Sessions();" in manager
+    assert "if (attributeCount != 0)" in manager
+    game_manager = (ROOT / "source/game/network/CGameNetworkManager.cpp").read_text()
+    assert "#if !LCE_PLATFORM_XBOX360\n    if (!gProfile->IsSignedInLive" in game_manager
     assert "XDK_LIBS ?= xapilib,xnet,d3d9,libcMT" in game_makefile
     assert "XDK_LIBS ?= xapilib,xnet,d3d9,libcMT" in module_makefile
     assert "../../../net/NetSocket.cpp" in module_makefile
