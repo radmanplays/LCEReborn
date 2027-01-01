@@ -216,11 +216,11 @@ int SaveCallbackForTest(void* context, bool success)
     return 0;
 }
 
-int LoadCallbackForTest(void* context, bool loaded, bool complete)
+int LoadCallbackForTest(void* context, bool failed, bool complete)
 {
     SaveCallbackState* state = static_cast<SaveCallbackState*>(context);
     state->called = true;
-    state->success = loaded && complete;
+    state->success = !failed && complete;
     return 0;
 }
 
@@ -409,7 +409,7 @@ void TestCStoragePersistence()
     assert(XboxFileSystemServiceInstance().RemoveFile(savePath).Succeeded());
     SaveCallbackState missingState = {false, false};
     assert(storage.LoadSaveData(NULL, &LoadCallbackForTest, &missingState) == C4JStorage::ESaveGame_LoadFailed);
-    assert(!missingState.called);
+    assert(missingState.called && !missingState.success);
     assert(storage.SaveSaveData(NULL, NULL) == C4JStorage::ESaveGame_SaveComplete);
     SaveCallbackState deleteState = {false, false};
     assert(storage.DeleteSaveData(NULL, &SaveCallbackForTest, &deleteState)
@@ -844,13 +844,13 @@ int main()
     TestXboxSilentAudioBackend();
     TestXboxRendererMatrices();
     TestXboxOfflineProfile();
+    TestRuntimeHelpers();
     TestCStoragePersistence();
     TestEventModes();
     TestEventArrayAutomaticMode();
     TestEventArrayManualMode();
     TestThreadLifecycle();
     TestCriticalSection();
-    TestRuntimeHelpers();
     TestInputService();
     TestGraphicsService();
     TestFileSystemService();
