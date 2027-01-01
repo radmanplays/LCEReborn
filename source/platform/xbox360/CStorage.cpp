@@ -1,5 +1,6 @@
 #include "platform/xbox360/CStorage.hpp"
 #include "platform/xbox360/FileApi.hpp"
+#include "platform/xbox360/FileSystem.hpp"
 
 #include <cstdlib>
 #include <cstring>
@@ -8,7 +9,9 @@ CStorage::CStorage()
 {}
 
 CStorage::~CStorage()
-{}
+{
+    ResetSaveData();
+}
 
 void CStorage::Tick()
 {}
@@ -16,10 +19,27 @@ void CStorage::Tick()
 static char g_xboxSavePath[512] = "save.dat";
 static void* g_xboxSaveData = nullptr;
 static unsigned int g_xboxSaveSize = 0;
+static unsigned int g_xboxSaveCapacity = 0;
 
-void CStorage::Init(unsigned int, const wchar_t*, const char*, int, SavingMessageCallback, void*, const char*, bool*)
+void CStorage::Init(unsigned int, const wchar_t*, const char* fileName, int, SavingMessageCallback, void*, const char*, bool* exists)
 {
-    // Real Xbox storage is file-based through the XDK file wrappers above.
+    if (fileName != nullptr && fileName[0] != '\0')
+    {
+        const size_t length = std::strlen(fileName);
+        if (length >= sizeof(g_xboxSavePath))
+        {
+            if (exists != nullptr)
+                *exists = false;
+            return;
+        }
+        std::memcpy(g_xboxSavePath, fileName, length + 1);
+    }
+
+    xbox360::XboxFileSystemService& files = XboxFileSystemServiceInstance();
+    size_t fileSize = 0;
+    const xbox360::Result result = files.ReadFile(g_xboxSavePath, nullptr, 0, fileSize);
+    if (exists != nullptr)
+        *exists = result.Succeeded() || result.status == xbox360::Status::NoSpace;
 }
 
 void CStorage::SetGameSaveFolderTitle(const wchar_t* title)
@@ -58,12 +78,21 @@ unsigned char CStorage::GetSaveDisabled()
 { return {}; }
 
 void CStorage::ResetSaveData()
-{}
+{
+    if (g_xboxSaveData != nullptr)
+        std::free(g_xboxSaveData);
+    g_xboxSaveData = nullptr;
+    g_xboxSaveSize = 0;
+    g_xboxSaveCapacity = 0;
+}
 
 int CStorage::DoesSaveExist(bool* exists)
 {
-    if (exists)
-        *exists = (GetFileAttributesA(g_xboxSavePath) != INVALID_FILE_ATTRIBUTES);
+    if (exists == nullptr)
+        return 0;
+    size_t fileSize = 0;
+    const xbox360::Result result = XboxFileSystemServiceInstance().ReadFile(g_xboxSavePath, nullptr, 0, fileSize);
+    *exists = result.Succeeded() || result.status == xbox360::Status::NoSpace;
     return 1;
 }
 
@@ -87,37 +116,52 @@ C4JStorage::ESaveGameState CStorage::LoadSaveDataThumbnail(SAVE_INFO*, int (*)(v
 
 C4JStorage::ESaveGameState CStorage::LoadSaveData(SAVE_INFO*, LoadCallback callback, void* param)
 {
-    int file = LceXboxCreateFileA(g_xboxSavePath, 0x80000000u, 0, nullptr, 3, 0, 0);
-    if (file == INVALID_HANDLE_VALUE)
+    xbox360::XboxFileSystemService& files = XboxFileSystemServiceInstance();
+    size_t requiredSize = 0;
+    const xbox360::Result query = files.ReadFile(g_xboxSavePath, nullptr, 0, requiredSize);
+    if (!query.Succeeded() && query.status != xbox360::Status::NoSpace)
         return C4JStorage::ESaveGame_LoadFailed;
-    unsigned int high = 0;
-    unsigned int size = GetFileSize(file, &high);
-    if (size == INVALID_FILE_SIZE)
+    if (requiredSize > SAVE_DATA_QUOTA || requiredSize > 0xFFFFFFFFu)
+        return C4JStorage::ESaveGame_LoadFailed;
+
+    void* replacement = std::malloc(requiredSize != 0 ? requiredSize : 1);
+    if (replacement == nullptr)
+        return C4JStorage::ESaveGame_LoadFailed;
+
+    size_t bytesRead = 0;
+    const xbox360::Result read = files.ReadFile(g_xboxSavePath, replacement, requiredSize, bytesRead);
+    if (!read.Succeeded() || bytesRead != requiredSize)
     {
-        LceXboxCloseHandle(file);
+        std::free(replacement);
         return C4JStorage::ESaveGame_LoadFailed;
     }
-    if (g_xboxSaveData)
+
+    if (g_xboxSaveData != nullptr)
         std::free(g_xboxSaveData);
-    g_xboxSaveData = std::malloc(size ? size : 1);
-    g_xboxSaveSize = size;
-    unsigned int read = 0;
-    LceXboxReadFile(file, g_xboxSaveData, size, &read, nullptr);
-    LceXboxCloseHandle(file);
-    if (callback)
+    g_xboxSaveData = replacement;
+    g_xboxSaveSize = static_cast<unsigned int>(requiredSize);
+    g_xboxSaveCapacity = g_xboxSaveSize;
+    if (callback != nullptr)
         callback(param, true, true);
     return C4JStorage::ESaveGame_LoadComplete;
 }
 
 int CStorage::GetSaveSize()
-{ return {}; }
+{ return static_cast<int>(g_xboxSaveSize); }
 
 void CStorage::GetSaveData(void* destination, unsigned int* size)
 {
-    if (size)
-        *size = g_xboxSaveSize;
-    if (destination && g_xboxSaveData)
+    if (size == nullptr)
+        return;
+    if (destination != nullptr && g_xboxSaveData != nullptr)
+    {
         std::memcpy(destination, g_xboxSaveData, g_xboxSaveSize);
+        *size = g_xboxSaveSize;
+    }
+    else
+    {
+        *size = 0;
+    }
 }
 
 int CStorage::GetSaveUniqueNumber(int*)
@@ -137,16 +181,21 @@ void CStorage::SetSaveTitle(const wchar_t*)
 
 void* CStorage::AllocateSaveData(unsigned int size)
 {
-    if (g_xboxSaveData)
-        std::free(g_xboxSaveData);
-    g_xboxSaveData = std::malloc(size ? size : 1);
+    ResetSaveData();
+    if (size == 0 || size > SAVE_DATA_QUOTA)
+        return nullptr;
+    g_xboxSaveData = std::malloc(size);
+    if (g_xboxSaveData == nullptr)
+        return nullptr;
     g_xboxSaveSize = size;
+    g_xboxSaveCapacity = size;
     return g_xboxSaveData;
 }
 
 void CStorage::SetSaveDataSize(unsigned int size)
 {
-    g_xboxSaveSize = size;
+    if (size <= g_xboxSaveCapacity)
+        g_xboxSaveSize = size;
 }
 
 void CStorage::GetDefaultSaveImage(unsigned char**, unsigned int*)
@@ -160,13 +209,15 @@ void CStorage::SetSaveImages(unsigned char*, unsigned int, unsigned char*, unsig
 
 C4JStorage::ESaveGameState CStorage::SaveSaveData(SaveCallback callback, void* param)
 {
-    int file = LceXboxCreateFileA(g_xboxSavePath, 0x40000000u, 0, nullptr, 2, 0, 0);
-    if (file == INVALID_HANDLE_VALUE)
+    if ((g_xboxSaveData == nullptr && g_xboxSaveSize != 0)
+        || g_xboxSaveSize > g_xboxSaveCapacity || g_xboxSaveSize > SAVE_DATA_QUOTA)
         return C4JStorage::ESaveGame_SaveFailed;
-    unsigned int written = 0;
-    LceXboxWriteFile(file, g_xboxSaveData, g_xboxSaveSize, &written, nullptr);
-    LceXboxCloseHandle(file);
-    if (callback)
+
+    const xbox360::Result result = XboxFileSystemServiceInstance().WriteFileAtomic(
+        g_xboxSavePath, g_xboxSaveData, g_xboxSaveSize);
+    if (!result.Succeeded())
+        return C4JStorage::ESaveGame_SaveFailed;
+    if (callback != nullptr)
         callback(param, true);
     return C4JStorage::ESaveGame_SaveComplete;
 }
