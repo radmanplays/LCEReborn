@@ -1,11 +1,9 @@
-"""Fetch the open-source libraries the Wii U build compiles against.
+"""Fetch pinned build dependencies listed in tools/build/deps.json.
 
-Each library is a pinned upstream release listed in deps.json. Only the part
-the build uses is extracted, and a SHA-256 over the extracted files (paths and
-contents, with line endings normalised) must match the pin before the files
-are used. Downloads are cached, so later builds work offline.
+Each dependency is verified against its pinned SHA-256 before use. A selected
+subset can be fetched for platform builds that do not use every dependency.
 
-    python tools/build/deps.py <destination>
+    python tools/build/deps.py [--only name,name,...] <destination>
 """
 import hashlib
 import io
@@ -86,10 +84,17 @@ def select(pin, data):
     return files
 
 
-def fetch(destination, cache=None):
-    """Make destination/<dest> for every pinned dependency. Returns the pins."""
+def fetch(destination, cache=None, only=None):
+    """Make destination/<dest> for pinned dependencies, optionally selected by name."""
     with open(PINS, encoding="utf-8") as handle:
-        pins = json.load(handle)
+        all_pins = json.load(handle)
+    if only is None:
+        pins = all_pins
+    else:
+        unknown = sorted(set(only) - set(all_pins))
+        if unknown:
+            raise DependencyError("unknown dependency name(s): " + ", ".join(unknown))
+        pins = {name: all_pins[name] for name in only}
     cache = cache or os.path.join(destination, ".download-cache")
     stamp_path = os.path.join(destination, STAMP)
     done = {}
@@ -126,19 +131,23 @@ def fetch(destination, cache=None):
 
 def main(argv):
     cache = None
+    only = None
     args = []
     i = 0
     while i < len(argv):
         if argv[i] == "--cache" and i + 1 < len(argv):
             cache = os.path.abspath(argv[i + 1])
             i += 2
+        elif argv[i] == "--only" and i + 1 < len(argv):
+            only = [name.strip() for name in argv[i + 1].split(",") if name.strip()]
+            i += 2
         else:
             args.append(argv[i])
             i += 1
-    if len(args) != 1:
+    if len(args) != 1 or (only is not None and not only):
         sys.exit(__doc__)
     try:
-        fetch(os.path.abspath(args[0]), cache=cache)
+        fetch(os.path.abspath(args[0]), cache=cache, only=only)
     except DependencyError as error:
         sys.exit("error: %s" % error)
     print("dependencies ready in %s" % args[0])
