@@ -60,6 +60,7 @@ class GameBuildTest(unittest.TestCase):
         self.assertIn("source/net/NetLink.cpp", sources)
         self.assertIn("source/vendor/_Polygon.cpp", sources)
         self.assertIn("source/platform/xbox360/Main.cpp", sources)
+        self.assertIn("source/platform/xbox360/System.cpp", sources)
         self.assertEqual(len(sources), len(set(sources)))
 
     def test_preflight_passes_for_complete_fixture(self):
