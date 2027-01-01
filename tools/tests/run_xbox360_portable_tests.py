@@ -32,6 +32,22 @@ def main() -> int:
             ],
         )
 
+        compile_and_run(
+            directory / "xbox360-system-tests",
+            [
+                *COMMON_FLAGS,
+                "-DLCE_PLATFORM_XBOX360=1",
+                "-I",
+                str(ROOT / "source"),
+                "-I",
+                str(ROOT / "tools/tests/xbox360_fake_sdk"),
+            ],
+            [
+                ROOT / "source/platform/xbox360/System.cpp",
+                ROOT / "tools/tests/xbox360_system_test.cpp",
+            ],
+        )
+
         # Compiles the Xbox modules on the host against a fake <xtl.h> so the
         # event, thread and critical-section logic is exercised before a real
         # XDK build. This does not replace a real XDK compile or console run.
