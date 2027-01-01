@@ -87,6 +87,10 @@ def main() -> int:
         )
 
     subprocess.run(
+        [sys.executable, str(ROOT / "tools/tests/test_build_deps.py")],
+        check=True,
+    )
+    subprocess.run(
         [sys.executable, str(ROOT / "tools/tests/test_xbox360_game_build.py")],
         check=True,
     )
