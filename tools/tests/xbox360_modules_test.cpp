@@ -143,16 +143,13 @@ void TestCStoragePersistence()
     assert(storage.DoesSaveExist(&nowExists) == 1 && nowExists);
     assert(storage.GetSaveSize() == static_cast<int>(sizeof(payload) - 1));
 
-    char nestedDirectory[512];
-    char nestedFile[512];
-    char renamedFile[512];
-    snprintf(nestedDirectory, sizeof(nestedDirectory), "%s/packs/nested", root);
-    snprintf(nestedFile, sizeof(nestedFile), "%s/pack.bin", nestedDirectory);
-    snprintf(renamedFile, sizeof(renamedFile), "%s/pack-renamed.bin", nestedDirectory);
+    const std::string nestedDirectory = std::string(root) + "/packs/nested";
+    const std::string nestedFile = nestedDirectory + "/pack.bin";
+    const std::string renamedFile = nestedDirectory + "/pack-renamed.bin";
     assert(storage.CreateDirectories(nestedDirectory));
     const char packPayload[] = "pack-file";
     assert(XboxFileSystemServiceInstance().WriteFileAtomic(
-        nestedFile, packPayload, sizeof(packPayload) - 1).Succeeded());
+        nestedFile.c_str(), packPayload, sizeof(packPayload) - 1).Succeeded());
 
     std::vector<std::string> listedPaths;
     std::vector<unsigned long long> listedSizes;
