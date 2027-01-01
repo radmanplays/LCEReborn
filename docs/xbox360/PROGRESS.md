@@ -197,3 +197,13 @@ compatibility is claimed.
   `CProfile` and `CStorage` remain compile/link stubs only; real local
   profile and save behavior is not implemented. Renderer, audio, storage
   integration, sockets, TLS, Live and multiplayer remain unimplemented.
+
+## Stage 7 (minimal real storage and offline profile behavior)
+
+- `CStorage` now performs real file-based save/load through the XDK file wrappers:
+  Init, DoesSaveExist, GetSaveState, AllocateSaveData, SetSaveDataSize,
+  GetSaveData, SaveSaveData and LoadSaveData.
+- `CProfile` now reports an offline guest profile: IsSignedIn, IsGuest,
+  GetPrimaryPad, GetMiiName, GetGamertag and GetDisplayName return offline
+  values; GetXUID zeroes the output without requiring PlayerUID construction.
+- GitHub Actions run (commit `258ea60a`) completed successfully.
