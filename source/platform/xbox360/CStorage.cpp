@@ -462,7 +462,8 @@ int CStorage::GetSaveUniqueFilename(char* filename)
 {
     if (filename == nullptr)
         return 0;
-    std::strncpy(filename, g_xboxSaveUniqueFilename, sizeof(g_xboxSaveUniqueFilename));
+    std::memcpy(filename, g_xboxSaveUniqueFilename,
+                std::strlen(g_xboxSaveUniqueFilename) + 1);
     return 1;
 }
 
@@ -489,7 +490,8 @@ int CStorage::GetSaveUniqueFileDir(char* filename)
 {
     if (filename == nullptr)
         return 0;
-    std::strncpy(filename, g_xboxSaveUniqueFilename, sizeof(g_xboxSaveUniqueFilename));
+    std::memcpy(filename, g_xboxSaveUniqueFilename,
+                std::strlen(g_xboxSaveUniqueFilename) + 1);
     return 1;
 }
 
