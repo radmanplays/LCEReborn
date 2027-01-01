@@ -35,6 +35,7 @@ class GameBuildTest(unittest.TestCase):
             self.write("source/" + vendor, "")
         self.write("source/game/Example.cpp", "")
         self.write("source/net/NetLink.cpp", "")
+        self.write("source/platform/xbox360/System.cpp", "")
         self.write("source/platform/xbox360/game/Makefile", "# test makefile\n")
         self.third_party = self.repo / "build/third_party"
         for directory in BUILDER.THIRD_PARTY_DIRS:
