@@ -16,6 +16,7 @@
 #elif LCE_PLATFORM_XBOX360
 #include <xtl.h>
 #include <winsockx.h>
+#include <xnet.h>
 #elif defined(_WIN32)
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -256,7 +257,11 @@ typedef socklen_t NativeSocklen;
 const int kSolSocket = SOL_SOCKET;
 const int kSoReuseAddr = SO_REUSEADDR;
 const int kSoBroadcast = SO_BROADCAST;
+#if LCE_PLATFORM_XBOX360
+const int kSoError = 0x1007;
+#else
 const int kSoError = SO_ERROR;
+#endif
 const int kTcpNoDelay = TCP_NODELAY;
 #if defined(_WIN32) || LCE_PLATFORM_XBOX360
 const int kShutBoth = SD_BOTH;
@@ -440,12 +445,34 @@ bool ResolveHost(const std::string& host, uint32_t& ip)
     ip = ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | bytes[3];
     return true;
 #elif LCE_PLATFORM_XBOX360
-    hostent* entry = gethostbyname(host.c_str());
-    if (entry == 0 || entry->h_addr_list == 0 || entry->h_addr_list[0] == 0
-        || entry->h_addrtype != AF_INET || entry->h_length != sizeof(in_addr))
+    unsigned int parts[4];
+    char extra;
+    if (sscanf(host.c_str(), "%u.%u.%u.%u%c", &parts[0], &parts[1], &parts[2], &parts[3], &extra) == 4
+        && parts[0] < 256 && parts[1] < 256 && parts[2] < 256 && parts[3] < 256)
+    {
+        ip = (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3];
+        return true;
+    }
+    WSAEVENT event = WSACreateEvent();
+    if (event == WSA_INVALID_EVENT)
         return false;
-    ip = ntohl(reinterpret_cast<const in_addr*>(entry->h_addr_list[0])->s_addr);
-    return true;
+    XNDNS* result = 0;
+    const INT lookup = XNetDnsLookup(host.c_str(), event, &result);
+    if (lookup != NO_ERROR)
+    {
+        if (result != 0)
+            XNetDnsRelease(result);
+        WSACloseEvent(event);
+        return false;
+    }
+    const DWORD wait = WaitForSingleObject(event, INFINITE);
+    const bool resolved = wait == WAIT_OBJECT_0 && result != 0 && result->iStatus == 0 && result->cina != 0;
+    if (resolved)
+        ip = ntohl(result->aina[0].s_addr);
+    if (result != 0)
+        XNetDnsRelease(result);
+    WSACloseEvent(event);
+    return resolved;
 #else
     addrinfo hints;
     memset(&hints, 0, sizeof(hints));
@@ -616,7 +643,7 @@ std::vector<uint32_t> BroadcastAddresses()
     uint32_t mask = 0;
     if (nn::ac::GetAssignedAddress(&ip).IsSuccess() && nn::ac::GetAssignedSubnet(&mask).IsSuccess() && ip != 0)
         addresses.push_back(ip | ~mask);
-#elif defined(_WIN32)
+#elif defined(_WIN32) && !LCE_PLATFORM_XBOX360
     SOCKET probe = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (probe != INVALID_SOCKET)
     {
