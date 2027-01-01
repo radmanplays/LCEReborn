@@ -16,6 +16,7 @@ CStorage::CStorage()
 CStorage::~CStorage()
 {
     ResetSaveData();
+    ClearSavesInfo();
     std::free(g_xboxDefaultImage);
     std::free(g_xboxDefaultThumbnail);
     std::free(g_xboxSaveImage);
@@ -324,7 +325,7 @@ void CStorage::SetSaveTitle(const wchar_t* title)
     if (title == nullptr)
         return;
     std::wcsncpy(g_xboxSaveTitle, title, sizeof(g_xboxSaveTitle) / sizeof(g_xboxSaveTitle[0]) - 1);
-    g_xboxSaveTitle[sizeof(g_xboxSaveTitle) / sizeof(g_xboxSaveTitle[0]) - 1] = L'\\0';
+    g_xboxSaveTitle[sizeof(g_xboxSaveTitle) / sizeof(g_xboxSaveTitle[0]) - 1] = L'\0';
 }
 
 void* CStorage::AllocateSaveData(unsigned int size)
