@@ -105,7 +105,7 @@ C4JStorage::ESaveGameState CStorage::LoadSaveData(SAVE_INFO*, LoadCallback callb
     LceXboxReadFile(file, g_xboxSaveData, size, &read, nullptr);
     LceXboxCloseHandle(file);
     if (callback)
-        callback(param, g_xboxSaveData, size);
+        callback(param, true, true);
     return C4JStorage::ESaveGame_LoadComplete;
 }
 
@@ -167,7 +167,7 @@ C4JStorage::ESaveGameState CStorage::SaveSaveData(SaveCallback callback, void* p
     LceXboxWriteFile(file, g_xboxSaveData, g_xboxSaveSize, &written, nullptr);
     LceXboxCloseHandle(file);
     if (callback)
-        callback(param);
+        callback(param, true);
     return C4JStorage::ESaveGame_SaveComplete;
 }
 
