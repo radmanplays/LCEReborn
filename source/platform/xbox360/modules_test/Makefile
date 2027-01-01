@@ -14,6 +14,7 @@ SRCS := main.cpp \
         ../../../net/NetSocket.cpp \
         ../Xbox360Input.cpp \
         ../Xbox360Graphics.cpp \
+        ../Renderer.cpp \
         ../Xbox360FileSystem.cpp \
         ../FileApi.cpp \
         ../FileSystem.cpp \
