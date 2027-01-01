@@ -8,6 +8,7 @@ on:
       - ".github/workflows/oxdk-xbox360.yml"
       - "cmake/xbox360/**"
       - "source/platform/xbox360/**"
+      - "source/net/**"
   workflow_dispatch:
 
 permissions:
@@ -137,7 +138,7 @@ jobs:
             OXDK_DIR="$OXDK_DIR" \
             XDK_DIR="$XDK_DIR" \
             OXDK_LLVM="$OXDK_LLVM" \
-            XDK_LIBS=xapilib,d3d9,libcMT \
+            XDK_LIBS=xapilib,xnet,d3d9,libcMT \
             OXDK360_LIBCXX=1 \
             OXDK360_MS_BITFIELDS=1 \
             XENON_ABI=1 \

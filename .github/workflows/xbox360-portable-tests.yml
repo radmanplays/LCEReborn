@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/xbox360-portable-tests.yml"
       - "source/platform/xbox360/**"
+      - "source/net/**"
       - "tools/tests/**"
       - "tools/xbox360/**"
   pull_request:

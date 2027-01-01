@@ -666,12 +666,12 @@ std::vector<uint32_t> BroadcastAddresses()
 
 namespace
 {
+#if !LCE_PLATFORM_WIIU && !LCE_PLATFORM_XBOX360
 bool IsPrivateAddress(uint32_t ip)
 {
     return (ip >> 24) == 10 || (ip >> 20) == 0xAC1 || (ip >> 16) == 0xC0A8;
 }
 
-#if !LCE_PLATFORM_WIIU && !LCE_PLATFORM_XBOX360
 uint32_t RoutedAddress()
 {
     uint32_t ip = 0;

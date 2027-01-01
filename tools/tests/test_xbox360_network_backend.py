@@ -9,6 +9,7 @@ def main() -> int:
     manager = (ROOT / "source/net/CPlatformNetworkManagerLan.cpp").read_text()
     game_makefile = (ROOT / "source/platform/xbox360/game/Makefile").read_text()
     module_makefile = (ROOT / "source/platform/xbox360/modules_test/Makefile").read_text()
+    oxdk_workflow = (ROOT / ".github/workflows/oxdk-xbox360.yml").read_text()
 
     assert "#elif LCE_PLATFORM_XBOX360\n#include <xtl.h>\n#include <winsockx.h>" in socket
     assert "XNetStartup(&parameters)" in socket
@@ -24,6 +25,7 @@ def main() -> int:
     assert "XDK_LIBS ?= xapilib,xnet,d3d9,libcMT" in game_makefile
     assert "XDK_LIBS ?= xapilib,xnet,d3d9,libcMT" in module_makefile
     assert "../../../net/NetSocket.cpp" in module_makefile
+    assert "XDK_LIBS=xapilib,xnet,d3d9,libcMT" in oxdk_workflow
 
     print("Xbox 360 direct-network source checks passed.")
     return 0
