@@ -1,11 +1,5 @@
 #include "platform/xbox360/CStorage.hpp"
 
-CStorage::DriveMapping()
-{ return {}; }
-
-CStorage::DriveMapping(const std::string&, const std::string&)
-{ return {}; }
-
 CStorage::CStorage()
 {}
 
