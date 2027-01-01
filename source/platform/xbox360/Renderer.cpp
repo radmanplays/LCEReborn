@@ -401,6 +401,9 @@ int Renderer::GetFramesSinceBoot()
 
 void Renderer::DrawVertices(ePrimitiveType primitiveType, int numVertices, void* vertices, eVertexType vertexType, ePixelShaderType pixelShaderType, unsigned char* layers)
 {
+    (void)primitiveType;
+    (void)pixelShaderType;
+    (void)layers;
     if (numVertices <= 0 || vertices == nullptr)
         return;
     xbox360::VertexLayout layout;
@@ -425,6 +428,7 @@ void Renderer::CBuffLockStaticCreations()
 
 int Renderer::CBuffCreate(int count)
 {
+    (void)count;
     return -1;
 }
 
@@ -450,6 +454,7 @@ void Renderer::CBuffClear(int id)
 
 int Renderer::CBuffSize(int id)
 {
+    (void)id;
     return 0;
 }
 
@@ -460,6 +465,9 @@ void Renderer::CBuffEnd()
 
 bool Renderer::CBuffCall(int id, bool bApplyMatrix, unsigned char layerMask)
 {
+    (void)id;
+    (void)bApplyMatrix;
+    (void)layerMask;
     return false;
 }
 
@@ -947,6 +955,7 @@ int Renderer::GetNumCommandBufferVertsDrawnLastFrame()
 
 int Renderer::GetNumVertsInCommandBuffer(int id)
 {
+    (void)id;
     return 0;
 }
 
