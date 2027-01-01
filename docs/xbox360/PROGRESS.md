@@ -1,6 +1,6 @@
 # Xbox 360 port progress
 
-Updated: 2026-12-31
+Updated: 2027-01-01
 
 ## Completed before this pass
 
@@ -178,3 +178,22 @@ Updated: 2026-12-31
 
 No console behavior, valid XEX output, completed port feature or multiplayer
 compatibility is claimed.
+
+## Stage 6 (platform adapter wrappers and module XEX link)
+
+- Added concrete Xbox 360 adapter wrappers:
+  - `FileApi.hpp`/`FileApi.cpp`: XDK file-handle wrappers and aliases over
+    `XboxFileSystemService`.
+  - `CInput.hpp`/`CInput.cpp`: concrete adapter over `XboxInputService`.
+  - `CProfile.hpp`/`CProfile.cpp`: minimal offline/local profile adapter stubs
+    generated from the shared `CProfile` interface.
+  - `CStorage.hpp`/`CStorage.cpp`: minimal storage adapter stubs generated
+    from the shared `CStorage` interface.
+- Added the new wrappers to `source/platform/xbox360/modules_test/Makefile`
+  and the module link smoke test.
+- Host portable tests pass: `python3 tools/tests/run_xbox360_portable_tests.py`.
+- GitHub Actions run (commit `67a0cec9`) completed successfully: module test XEX
+  and smoke XEX built and linked with the real OXDK/XDK toolchain.
+  `CProfile` and `CStorage` remain compile/link stubs only; real local
+  profile and save behavior is not implemented. Renderer, audio, storage
+  integration, sockets, TLS, Live and multiplayer remain unimplemented.
