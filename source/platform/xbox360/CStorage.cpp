@@ -12,6 +12,16 @@ static char g_xboxSavePath[512] = "save.dat";
 static void* g_xboxSaveData = nullptr;
 static unsigned int g_xboxSaveSize = 0;
 static unsigned int g_xboxSaveCapacity = 0;
+static bool g_xboxSaveDisabled = false;
+static int g_xboxMaxSaves = 1;
+static char g_xboxSaveUniqueFilename[128] = "world";
+static char g_xboxGameSaveFolderPrefix[128] = {};
+static wchar_t g_xboxGameSaveFolderTitle[128] = {};
+static wchar_t g_xboxSaveCacheFolderTitle[128] = {};
+static wchar_t g_xboxOptionsFolderTitle[128] = {};
+static wchar_t g_xboxCorruptSaveName[128] = {};
+static C4JStorage::IncompleteSaveCallback g_xboxIncompleteSaveCallback = nullptr;
+static void* g_xboxIncompleteSaveContext = nullptr;
 static wchar_t g_xboxSaveTitle[128] = L"Saved World";
 static SAVE_DETAILS g_xboxSaveDetails = {};
 static SAVE_INFO g_xboxSaveInfo = {};
@@ -73,6 +83,8 @@ CStorage::~CStorage()
     std::free(g_xboxOptionsIcon);
     g_xboxOptionsIcon = nullptr;
     g_xboxOptionsIconSize = 0;
+    g_xboxIncompleteSaveCallback = nullptr;
+    g_xboxIncompleteSaveContext = nullptr;
 }
 
 void CStorage::Tick()
@@ -204,26 +216,52 @@ void CStorage::Init(unsigned int, const wchar_t*, const char* fileName, int, Sav
 
 void CStorage::SetGameSaveFolderTitle(const wchar_t* title)
 {
-    if (title)
-    {
-        // Keep a simple local save path; real title-specific folders are future work.
-    }
+    if (title == nullptr)
+        return;
+    std::wcsncpy(g_xboxGameSaveFolderTitle, title,
+                 sizeof(g_xboxGameSaveFolderTitle) / sizeof(g_xboxGameSaveFolderTitle[0]) - 1);
+    g_xboxGameSaveFolderTitle[127] = L'\0';
 }
 
-void CStorage::SetSaveCacheFolderTitle(const wchar_t*)
-{}
+void CStorage::SetSaveCacheFolderTitle(const wchar_t* title)
+{
+    if (title == nullptr)
+        return;
+    std::wcsncpy(g_xboxSaveCacheFolderTitle, title,
+                 sizeof(g_xboxSaveCacheFolderTitle) / sizeof(g_xboxSaveCacheFolderTitle[0]) - 1);
+    g_xboxSaveCacheFolderTitle[127] = L'\0';
+}
 
-void CStorage::SetOptionsFolderTitle(const wchar_t*)
-{}
+void CStorage::SetOptionsFolderTitle(const wchar_t* title)
+{
+    if (title == nullptr)
+        return;
+    std::wcsncpy(g_xboxOptionsFolderTitle, title,
+                 sizeof(g_xboxOptionsFolderTitle) / sizeof(g_xboxOptionsFolderTitle[0]) - 1);
+    g_xboxOptionsFolderTitle[127] = L'\0';
+}
 
-void CStorage::SetCorruptSaveName(const wchar_t*)
-{}
+void CStorage::SetCorruptSaveName(const wchar_t* title)
+{
+    if (title == nullptr)
+        return;
+    std::wcsncpy(g_xboxCorruptSaveName, title,
+                 sizeof(g_xboxCorruptSaveName) / sizeof(g_xboxCorruptSaveName[0]) - 1);
+    g_xboxCorruptSaveName[127] = L'\0';
+}
 
-void CStorage::SetGameSaveFolderPrefix(const char*)
-{}
+void CStorage::SetGameSaveFolderPrefix(const char* prefix)
+{
+    if (prefix == nullptr)
+        return;
+    std::strncpy(g_xboxGameSaveFolderPrefix, prefix, sizeof(g_xboxGameSaveFolderPrefix) - 1);
+    g_xboxGameSaveFolderPrefix[sizeof(g_xboxGameSaveFolderPrefix) - 1] = '\0';
+}
 
-void CStorage::SetMaxSaves(int)
-{}
+void CStorage::SetMaxSaves(int maxSaves)
+{
+    g_xboxMaxSaves = maxSaves > 0 ? maxSaves : 1;
+}
 
 void CStorage::SetDefaultImages(unsigned char*, unsigned int, unsigned char* image, unsigned int imageSize,
                                 unsigned char* thumbnail, unsigned int thumbnailSize)
@@ -252,14 +290,21 @@ void CStorage::SetDefaultImages(unsigned char*, unsigned int, unsigned char* ima
     g_xboxDefaultThumbnailSize = newThumbnail != nullptr ? thumbnailSize : 0;
 }
 
-void CStorage::SetIncompleteSaveCallback(IncompleteSaveCallback, void*)
-{}
+void CStorage::SetIncompleteSaveCallback(IncompleteSaveCallback callback, void* context)
+{
+    g_xboxIncompleteSaveCallback = callback;
+    g_xboxIncompleteSaveContext = context;
+}
 
-void CStorage::SetSaveDisabled(bool)
-{}
+void CStorage::SetSaveDisabled(bool disabled)
+{
+    g_xboxSaveDisabled = disabled;
+}
 
 unsigned char CStorage::GetSaveDisabled()
-{ return {}; }
+{
+    return g_xboxSaveDisabled ? 1 : 0;
+}
 
 void CStorage::ResetSaveData()
 {
@@ -413,17 +458,39 @@ int CStorage::GetSaveUniqueNumber(int* number)
     return 1;
 }
 
-int CStorage::GetSaveUniqueFilename(char*)
+int CStorage::GetSaveUniqueFilename(char* filename)
 {
-    return 0;
+    if (filename == nullptr)
+        return 0;
+    std::strncpy(filename, g_xboxSaveUniqueFilename, sizeof(g_xboxSaveUniqueFilename));
+    return 1;
 }
 
-void CStorage::SetSaveUniqueFilename(char*)
-{}
-
-int CStorage::GetSaveUniqueFileDir(char*)
+void CStorage::SetSaveUniqueFilename(char* filename)
 {
-    return 0;
+    if (filename == nullptr)
+        return;
+    size_t length = 0;
+    while (filename[length] != '\0' && length < sizeof(g_xboxSaveUniqueFilename) - 1)
+    {
+        const char value = filename[length];
+        const bool alpha = (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z');
+        const bool digit = value >= '0' && value <= '9';
+        if (!alpha && !digit && value != '_' && value != '-')
+            return;
+        ++length;
+    }
+    if (length == 0 || filename[length] != '\0')
+        return;
+    std::memcpy(g_xboxSaveUniqueFilename, filename, length + 1);
+}
+
+int CStorage::GetSaveUniqueFileDir(char* filename)
+{
+    if (filename == nullptr)
+        return 0;
+    std::strncpy(filename, g_xboxSaveUniqueFilename, sizeof(g_xboxSaveUniqueFilename));
+    return 1;
 }
 
 void CStorage::SetSaveTitle(const wchar_t* title)
@@ -498,6 +565,12 @@ void CStorage::SetSaveImages(unsigned char* image, unsigned int imageSize, unsig
 
 C4JStorage::ESaveGameState CStorage::SaveSaveData(SaveCallback callback, void* param)
 {
+    if (g_xboxSaveDisabled)
+    {
+        if (callback != nullptr)
+            callback(param, false);
+        return C4JStorage::ESaveGame_SaveFailed;
+    }
     if ((g_xboxSaveData == nullptr && g_xboxSaveSize != 0)
         || g_xboxSaveSize > g_xboxSaveCapacity || g_xboxSaveSize > SAVE_DATA_QUOTA)
         return C4JStorage::ESaveGame_SaveFailed;
@@ -531,11 +604,20 @@ C4JStorage::ESaveGameState CStorage::DeleteSaveData(SAVE_INFO*, SaveCallback cal
     return success ? C4JStorage::ESaveGame_DeleteComplete : C4JStorage::ESaveGame_DeleteFailed;
 }
 
-C4JStorage::ESaveGameState CStorage::CopySaveData(SAVE_INFO*, CopyCallback, CopyProgressCallback, void*)
-{ return {}; }
+C4JStorage::ESaveGameState CStorage::CopySaveData(SAVE_INFO*, CopyCallback callback,
+                                                     CopyProgressCallback, void* context)
+{
+    if (callback != nullptr)
+        callback(context, false, C4JStorage::ESaveGame_CopyFailed);
+    return C4JStorage::ESaveGame_CopyFailed;
+}
 
-C4JStorage::ESaveGameState CStorage::RenameSaveData(int, wchar_t*, SaveCallback, void*)
-{ return {}; }
+C4JStorage::ESaveGameState CStorage::RenameSaveData(int, wchar_t*, SaveCallback callback, void* context)
+{
+    if (callback != nullptr)
+        callback(context, false);
+    return C4JStorage::ESaveGame_RenameFailed;
+}
 
 void CStorage::GetSaveImage(unsigned char** data, int* size)
 {
@@ -869,7 +951,9 @@ void CStorage::GenericDataTick()
 }
 
 int CStorage::GetSaveDeviceSelected(unsigned int)
-{ return {}; }
+{
+    return 1;
+}
 
 int CStorage::ReadTMSFile(int, C4JStorage::eGlobalStorage, C4JStorage::eTMS_FileType, wchar_t*, unsigned char**, unsigned int*, int (*)(void*, wchar_t*, int, bool, C4JStorage::eTMS_FileType), void*, int)
 { return {}; }
