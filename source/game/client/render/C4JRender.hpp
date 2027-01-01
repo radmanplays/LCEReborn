@@ -22,7 +22,12 @@ struct ImageFileBuffer
 #if LCE_PLATFORM_XBOX360
 #include <d3dx9.h>
 #else
+#if LCE_PLATFORM_XBOX360
+struct _D3DXIMAGE_INFO;
+typedef struct _D3DXIMAGE_INFO D3DXIMAGE_INFO;
+#else
 struct D3DXIMAGE_INFO;
+#endif
 #endif
 struct _XSOCIAL_PREVIEWIMAGE;
 
