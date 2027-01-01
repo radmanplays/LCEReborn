@@ -1,5 +1,7 @@
 #include "platform/xbox360/CProfile.hpp"
 
+#include <cstring>
+
 CProfile::CProfile()
 {}
 
@@ -66,7 +68,7 @@ int CProfile::QuerySigninStatus()
 void CProfile::GetXUID(int, PlayerUID* pXuid, bool)
 {
     if (pXuid)
-        *pXuid = PlayerUID(0);
+        std::memset(pXuid, 0, sizeof(PlayerUID));
 }
 
 int CProfile::AreXUIDSEqual(PlayerUID, PlayerUID)
