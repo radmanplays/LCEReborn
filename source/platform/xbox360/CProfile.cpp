@@ -114,80 +114,234 @@ CProfile::~CProfile()
         gProfileInstance = nullptr;
 }
 
-void CProfile::Initialise(const void*, const void*, unsigned short, unsigned int, unsigned int, unsigned int*, int, unsigned int*)
-{}
-
-int CProfile::GetLockedProfile()
-{ return {}; }
-
-void CProfile::SetLockedProfile(int)
-{}
-
-bool CProfile::IsSignedIn(int)
-{ return true; }
-
-bool CProfile::IsSignedInLive(int)
-{ return {}; }
-
-bool CProfile::IsSigningIn(int)
-{ return {}; }
-
-bool CProfile::IsGuest(int)
-{ return true; }
-
-int CProfile::RequestSignInUI(bool, bool, bool, bool, bool, SignInUIHandler, void*, int)
-{ return {}; }
-
-int CProfile::RequestSignInUI(bool, bool, bool, bool, bool, bool, SignInUIHandler, void*, int)
-{ return {}; }
-
-int CProfile::SignInUser(int)
-{ return {}; }
-
-int CProfile::SignInAs(int pad, const PcPlayerProfile* chosen)
-{ return {}; }
-
-std::vector<PcPlayerProfile> CProfile::UnusedLauncherProfiles()
-{ return {}; }
-
-ACTUuid CProfile::UuidFromHex(const std::string& hex)
-{ return {}; }
-
-void CProfile::SignOutUser(int)
-{}
-
-void CProfile::SetUserSigningIn(int, bool)
-{}
-
-int CProfile::DisplayOfflineProfile(OfflineProfileHandler, void*, int)
-{ return {}; }
-
-void CProfile::RequestConvertOfflineToGuestUI(SignInUIHandler, void*, int)
-{}
-
-void CProfile::SetPrimaryPlayerChanged(bool)
-{}
-
-int CProfile::QuerySigninStatus()
-{ return {}; }
-
-void CProfile::GetXUID(int, PlayerUID* pXuid, bool)
+void CProfile::Initialise(const void*, const void*, unsigned short, unsigned int, unsigned int,
+                          unsigned int*, int, unsigned int*)
 {
-    if (pXuid)
-        std::memset(pXuid, 0, sizeof(PlayerUID));
+    if (!IsSignedIn(0))
+        SignInUser(-1);
 }
 
-int CProfile::AreXUIDSEqual(PlayerUID, PlayerUID)
-{ return {}; }
+int CProfile::GetLockedProfile()
+{
+    return mLockedProfile;
+}
 
-bool CProfile::AllowedToPlayMultiplayer(int)
-{ return {}; }
+void CProfile::SetLockedProfile(int quadrant)
+{
+    if (quadrant == -1 || IsSignedIn(quadrant))
+        mLockedProfile = quadrant;
+}
 
-void CProfile::AllowedPlayerCreatedContent(int, bool, int*, int*)
-{}
+bool CProfile::IsSignedIn(int quadrant)
+{
+    return ValidQuadrant(quadrant) && mProfiles[quadrant].signedIn;
+}
 
-bool CProfile::CanViewPlayerCreatedContent(int, bool, PlayerUID*, unsigned int)
-{ return {}; }
+bool CProfile::IsSignedInLive(int)
+{
+    return false;
+}
+
+bool CProfile::IsSigningIn(int quadrant)
+{
+    return ValidQuadrant(quadrant) && mProfiles[quadrant].signingIn;
+}
+
+bool CProfile::IsGuest(int)
+{
+    return false;
+}
+
+int CProfile::RequestSignInUI(bool online, bool guest, bool subAccount, bool trial, bool fromGame,
+                              SignInUIHandler handler, void* context, int quadrant)
+{
+    return RequestSignInUI(online, guest, subAccount, trial, false, fromGame, handler, context, quadrant);
+}
+
+int CProfile::RequestSignInUI(bool online, bool guest, bool subAccount, bool trial, bool force,
+                              bool fromGame, SignInUIHandler handler, void* context, int quadrant)
+{
+    mRequestOnline = online;
+    mRequestGuest = guest;
+    mRequestSubAccount = subAccount;
+    mRequestTrial = trial;
+    mRequestForce = force;
+    mRequestFromGame = fromGame;
+    mSignInUIHandler = handler;
+    mSignInUIContext = context;
+    const int result = SignInUser(quadrant);
+    SetSignInChoicesComplete(result >= 0, result, quadrant);
+    return 0;
+}
+
+int CProfile::SignInUser(int pad)
+{
+    return SignInAs(pad, nullptr);
+}
+
+int CProfile::SignInAs(int pad, const PcPlayerProfile*)
+{
+    int quadrant = 0;
+    while (quadrant < 4 && mProfiles[quadrant].signedIn)
+        ++quadrant;
+    if (quadrant == 4)
+        return -1;
+
+    std::wstring playerName = mPlayerName.empty() ? std::wstring(L"Player") : mPlayerName;
+    if (quadrant > 0)
+        playerName += L" (" + std::to_wstring(quadrant + 1) + L")";
+    if (playerName.size() > kMaxPlayerNameLength)
+        playerName.resize(kMaxPlayerNameLength);
+
+    PROFILE_DETAILS& profile = mProfiles[quadrant];
+    std::wmemset(profile.name, 0, sizeof(profile.name) / sizeof(profile.name[0]));
+    std::wcsncpy(profile.name, playerName.c_str(), sizeof(profile.name) / sizeof(profile.name[0]) - 1);
+    profile.uuid = LocalPlayerUuid(playerName);
+    profile.onlineAccount = false;
+    profile.signingIn = false;
+    profile.state = 0;
+    profile.signedIn = true;
+    QuerySigninStatus();
+    OnSignin(quadrant);
+    SetSignInChange(true);
+    mPrimaryPlayerChanged = quadrant == 0;
+    if (pad >= 0 && pad < 4)
+        mPrimaryPad = pad;
+    return quadrant;
+}
+
+std::vector<PcPlayerProfile> CProfile::UnusedLauncherProfiles()
+{
+    return std::vector<PcPlayerProfile>();
+}
+
+ACTUuid CProfile::UuidFromHex(const std::string& hex)
+{
+    ACTUuid result = {};
+    if (hex.size() != sizeof(result.data) * 2)
+        return result;
+    for (size_t index = 0; index < sizeof(result.data); ++index)
+    {
+        const int high = HexDigit(hex[index * 2]);
+        const int low = HexDigit(hex[index * 2 + 1]);
+        if (high < 0 || low < 0)
+            return ACTUuid{};
+        result.data[index] = static_cast<unsigned char>((high << 4) | low);
+    }
+    return result;
+}
+
+void CProfile::SignOutUser(int quadrant)
+{
+    if (!IsSignedIn(quadrant))
+        return;
+    OnSignout(quadrant);
+    PROFILE_DETAILS& profile = mProfiles[quadrant];
+    profile.signedIn = false;
+    profile.signingIn = false;
+    profile.onlineAccount = false;
+    profile.state = 0;
+    std::memset(&profile.uuid, 0, sizeof(profile.uuid));
+    std::memset(profile.name, 0, sizeof(profile.name));
+    if (mLockedProfile == quadrant)
+        mLockedProfile = -1;
+    QuerySigninStatus();
+    SetSignInChange(true);
+}
+
+void CProfile::SetUserSigningIn(int quadrant, bool signingIn)
+{
+    if (ValidQuadrant(quadrant))
+        mProfiles[quadrant].signingIn = signingIn;
+}
+
+int CProfile::DisplayOfflineProfile(OfflineProfileHandler handler, void* context, int quadrant)
+{
+    mOfflineProfileHandler = handler;
+    mOfflineProfileContext = context;
+    mOfflineProfileQuadrant = quadrant;
+    mProfileProcessState = eProfileProcessState_OfflineProfile;
+    if (mOfflineProfileHandler != nullptr)
+        mOfflineProfileHandler(mOfflineProfileContext, IsSignedIn(quadrant), quadrant);
+    mProfileProcessState = eProfileProcessState_Idle;
+    return 0;
+}
+
+void CProfile::RequestConvertOfflineToGuestUI(SignInUIHandler handler, void* context, int quadrant)
+{
+    RequestSignInUI(false, false, false, false, true, true, handler, context, quadrant);
+}
+
+void CProfile::SetPrimaryPlayerChanged(bool changed)
+{
+    mPrimaryPlayerChanged = changed;
+}
+
+int CProfile::QuerySigninStatus()
+{
+    mSignedInUserCount = 0;
+    mSignedInUsersMask = 0;
+    for (int quadrant = 0; quadrant < 4; ++quadrant)
+    {
+        if (mProfiles[quadrant].signedIn)
+        {
+            ++mSignedInUserCount;
+            mSignedInUsersMask |= 1u << quadrant;
+        }
+    }
+    return 0;
+}
+
+PlayerUID CProfile::QuadrantOfflineXUID(int quadrant)
+{
+    PlayerUID uid(0);
+    if (!IsSignedIn(quadrant))
+        return uid;
+    uid.uuid = mProfiles[quadrant].uuid;
+    uid.flags = PlayerUID::FlagUuid;
+    return uid;
+}
+
+PlayerUID CProfile::QuadrantOnlineXUID(int)
+{
+    return PlayerUID(0);
+}
+
+void CProfile::GetXUID(int quadrant, PlayerUID* uid, bool online)
+{
+    if (uid == nullptr)
+        return;
+    *uid = online ? QuadrantOnlineXUID(quadrant) : QuadrantOfflineXUID(quadrant);
+}
+
+int CProfile::AreXUIDSEqual(PlayerUID first, PlayerUID second)
+{
+    if ((first.flags & PlayerUID::FlagUuid) != (second.flags & PlayerUID::FlagUuid))
+        return 0;
+    if ((first.flags & PlayerUID::FlagUuid) != 0)
+        return std::memcmp(first.uuid.data, second.uuid.data, sizeof(first.uuid.data)) == 0;
+    return std::memcmp(&first, &second, sizeof(PlayerUID)) == 0;
+}
+
+bool CProfile::AllowedToPlayMultiplayer(int quadrant)
+{
+    return IsSignedIn(quadrant);
+}
+
+void CProfile::AllowedPlayerCreatedContent(int quadrant, bool singlePlayer, int* allowed,
+                                           int* communicationAllowed)
+{
+    const bool permitted = singlePlayer ? IsSignedIn(quadrant) : true;
+    if (allowed != nullptr)
+        *allowed = permitted ? 1 : 0;
+    if (communicationAllowed != nullptr)
+        *communicationAllowed = permitted ? 1 : 0;
+}
+
+bool CProfile::CanViewPlayerCreatedContent(int quadrant, bool, PlayerUID*, unsigned int)
+{
+    return IsSignedIn(quadrant);
+}
 
 bool CProfile::GetProfileAvatar(int, AvatarHandler, void*)
 { return {}; }
@@ -348,20 +502,39 @@ void CProfile::SetSignInChoicesCallback(SignInChoicesHandler)
 bool CProfile::IsHasAchievementsFile(int)
 { return {}; }
 
-void CProfile::SetSignInChange(bool)
-{}
+void CProfile::SetSignInChange(bool changed)
+{
+    mSignInChange = changed;
+}
 
-bool CProfile::GetChatAndContentRestrictions(int, bool*, bool*, int*)
-{ return {}; }
+bool CProfile::GetChatAndContentRestrictions(int, bool* chatRestricted, bool* contentRestricted, int* age)
+{
+    if (chatRestricted != nullptr)
+        *chatRestricted = false;
+    if (contentRestricted != nullptr)
+        *contentRestricted = false;
+    if (age != nullptr)
+        *age = 0;
+    return true;
+}
 
 void CProfile::CheckForSignInChange()
-{}
+{
+    if (!mSignInChange)
+        return;
+    mSignInChange = false;
+    CallSignInChangeCallback(mPrimaryPlayerChanged);
+}
 
 bool CProfile::GetSignInChange()
-{ return {}; }
+{
+    return mSignInChange;
+}
 
 bool CProfile::PrimaryPlayerChanged()
-{ return {}; }
+{
+    return mPrimaryPlayerChanged;
+}
 
 bool CProfile::PrimaryPlayerHasSignedOutDialogBox(bool)
 { return {}; }
