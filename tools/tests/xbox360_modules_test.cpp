@@ -7,6 +7,7 @@
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
 #include "platform/xbox360/Renderer.hpp"
+#include "platform/xbox360/PlatformSoundEngineImpl.cpp"
 #include "platform/xbox360/CStorage.hpp"
 #include "platform/xbox360/Xbox360VertexFormat.hpp"
 
@@ -224,6 +225,32 @@ int LoadCallbackForTest(void* context, bool loaded, bool complete)
     return 0;
 }
 
+
+
+void SoundBankLoadedForTest()
+{
+    gSoundBankLoadedForTest = true;
+}
+
+bool gSoundBankLoadedForTest = false;
+
+void TestXboxSilentAudioBackend()
+{
+    PlatformSoundEngineImpl audio;
+    audio.init(NULL, &SoundBankLoadedForTest);
+    assert(gSoundBankLoadedForTest);
+
+    bool systemMusicPlaying = true;
+    audio.tick(NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f,
+               NULL, NULL, NULL, &systemMusicPlaying);
+    assert(!systemMusicPlaying);
+    assert(!audio.openStream(NULL));
+    assert(audio.isStreamComplete());
+    audio.startSound(NULL, 0, NULL);
+    audio.startStream(NULL, NULL);
+    audio.stopStream();
+    audio.shutdown();
+}
 
 void TestXboxRendererMatrices()
 {
@@ -756,6 +783,7 @@ void TestFileSystemService()
 int main()
 {
     TestRendererVertexFormats();
+    TestXboxSilentAudioBackend();
     TestXboxRendererMatrices();
     TestXboxOfflineProfile();
     TestCStoragePersistence();
