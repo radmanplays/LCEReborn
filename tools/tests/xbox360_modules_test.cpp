@@ -20,6 +20,8 @@
 #include "platform/xbox360/FileApi.hpp"
 #include "platform/xbox360/FileSystem.hpp"
 #include "platform/xbox360/CInput.hpp"
+#include "platform/xbox360/CProfile.hpp"
+#include "platform/xbox360/CStorage.hpp"
 
 C4JStorage* gStorage = NULL;
 

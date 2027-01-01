@@ -747,6 +747,13 @@ inline long long InterlockedCompareExchangeRelease64(volatile long long* destina
     return comparand;
 }
 
+inline long InterlockedCompareExchange(volatile long* destination, long exchange, long comparand)
+{
+    long expected = comparand;
+    __atomic_compare_exchange_n(destination, &expected, exchange, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
+    return expected;
+}
+
 inline DWORD GetLastError()
 {
     return fake_xtl::LastError();

@@ -16,6 +16,8 @@ SRCS := main.cpp \
         ../FileApi.cpp \
         ../FileSystem.cpp \
         ../CInput.cpp \
+        ../CProfile.cpp \
+        ../CStorage.cpp \
         ../Runtime.cpp \
         ../C4JThreadImpl.cpp \
         ../C4JEventImpl.cpp \

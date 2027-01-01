@@ -11,6 +11,8 @@
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
 #include "platform/xbox360/CInput.hpp"
+#include "platform/xbox360/CProfile.hpp"
+#include "platform/xbox360/CStorage.hpp"
 #include "platform/xbox360/FileApi.hpp"
 
 class C4JStorage;
@@ -65,6 +67,11 @@ int main()
     CInput gameInput;
     gameInput.Initialise(4, 64, 32);
     gameInput.Tick();
+
+    CProfile profile;
+    CStorage storage;
+    (void)profile;
+    (void)storage;
 
     SetThreadName(0, "main");
     return exitCode == 3 && GetLastFileErrorCodeForViewer() != 0xFFFFFFFFu ? 0 : 1;
