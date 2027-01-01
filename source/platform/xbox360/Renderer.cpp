@@ -34,8 +34,6 @@ void FreeXboxAligned(void* memory)
 }
 }
 
-Renderer* gRenderer = nullptr;
-
 Renderer::Renderer()
     : mMatrixMode(0),
       mInitialised(false),
@@ -79,13 +77,13 @@ void Renderer::SetIdentity(float* matrix)
 void Renderer::MultiplyMatrix(const float* left, const float* right, float* result)
 {
     float temporary[16];
-    for (int row = 0; row < 4; ++row)
+    for (int column = 0; column < 4; ++column)
     {
-        for (int column = 0; column < 4; ++column)
+        for (int row = 0; row < 4; ++row)
         {
-            temporary[row * 4 + column] = 0.0f;
+            temporary[column * 4 + row] = 0.0f;
             for (int index = 0; index < 4; ++index)
-                temporary[row * 4 + column] += left[row * 4 + index] * right[index * 4 + column];
+                temporary[column * 4 + row] += left[index * 4 + row] * right[column * 4 + index];
         }
     }
     memcpy(result, temporary, sizeof(temporary));
@@ -1003,3 +1001,5 @@ void Renderer::MemoryFreeBucket(void* memory)
     FreeAligned(memory);
 }
 
+
+Renderer* gRenderer = new Renderer();
