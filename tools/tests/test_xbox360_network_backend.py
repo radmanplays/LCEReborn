@@ -23,6 +23,8 @@ def main() -> int:
     assert "#if LCE_PLATFORM_XBOX360\n    (void)onlineGame;\n    SetLocalGame(true);" in manager
     assert "return lcenet::LocalAddress(address);" in manager
     assert "const std::vector<lcenet::LanSession> sessions = m_scanner.Sessions();" in manager
+    assert "lcenet::Startup();\n#if LCE_PLATFORM_XBOX360\n    m_scanner.Start();" in manager
+    assert "#if !LCE_PLATFORM_XBOX360\n    else\n        m_scanner.Stop();" in manager
     assert "if (attributeCount != 0)" in manager
     game_manager = (ROOT / "source/game/network/CGameNetworkManager.cpp").read_text()
     assert "#if !LCE_PLATFORM_XBOX360\n    if (!gProfile->IsSignedInLive" in game_manager

@@ -280,6 +280,9 @@ void CPlatformNetworkManagerLan::Initialise(CGameNetworkManager* manager, int)
     LeaveCriticalSection(&m_lock);
     gProfile->SetNetworkStatusWithoutSigninChange(true);
     lcenet::Startup();
+#if LCE_PLATFORM_XBOX360
+    m_scanner.Start();
+#endif
     NET_LOG_INFO("LAN and internet play ready (port %u)", (unsigned int)m_listenPort);
 }
 
@@ -1168,8 +1171,10 @@ void CPlatformNetworkManagerLan::SetSessionsUpdatedCallback(void (*callback)(voi
     LeaveCriticalSection(&m_lock);
     if (callback != 0)
         m_scanner.Start();
+#if !LCE_PLATFORM_XBOX360
     else
         m_scanner.Stop();
+#endif
 }
 
 void CPlatformNetworkManagerLan::GetFullFriendSessionInfo(FriendSessionInfo* info, void (*callback)(bool, void*),
