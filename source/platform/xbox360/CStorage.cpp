@@ -257,19 +257,33 @@ C4JStorage::ESaveGameState CStorage::LoadSaveData(SAVE_INFO*, LoadCallback callb
     size_t requiredSize = 0;
     const xbox360::Result query = files.ReadFile(g_xboxSavePath, nullptr, 0, requiredSize);
     if (!query.Succeeded() && query.status != xbox360::Status::NoSpace)
+    {
+        if (callback != nullptr)
+            callback(param, true, true);
         return C4JStorage::ESaveGame_LoadFailed;
+    }
     if (requiredSize > SAVE_DATA_QUOTA || requiredSize > 0xFFFFFFFFu)
+    {
+        if (callback != nullptr)
+            callback(param, true, true);
         return C4JStorage::ESaveGame_LoadFailed;
+    }
 
     void* replacement = std::malloc(requiredSize != 0 ? requiredSize : 1);
     if (replacement == nullptr)
+    {
+        if (callback != nullptr)
+            callback(param, true, true);
         return C4JStorage::ESaveGame_LoadFailed;
+    }
 
     size_t bytesRead = 0;
     const xbox360::Result read = files.ReadFile(g_xboxSavePath, replacement, requiredSize, bytesRead);
     if (!read.Succeeded() || bytesRead != requiredSize)
     {
         std::free(replacement);
+        if (callback != nullptr)
+            callback(param, true, true);
         return C4JStorage::ESaveGame_LoadFailed;
     }
 
@@ -279,7 +293,7 @@ C4JStorage::ESaveGameState CStorage::LoadSaveData(SAVE_INFO*, LoadCallback callb
     g_xboxSaveSize = static_cast<unsigned int>(requiredSize);
     g_xboxSaveCapacity = g_xboxSaveSize;
     if (callback != nullptr)
-        callback(param, true, true);
+        callback(param, false, true);
     return C4JStorage::ESaveGame_LoadComplete;
 }
 
