@@ -17,9 +17,6 @@
 #include "platform/xbox360/CStorage.hpp"
 #include "platform/xbox360/FileApi.hpp"
 
-class C4JStorage;
-C4JStorage* gStorage = NULL;
-
 namespace
 {
 int ModuleDone(void*)
