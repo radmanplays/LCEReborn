@@ -65,6 +65,8 @@ class GameBuildTest(unittest.TestCase):
         app = (ROOT / "source/game/core/CMinecraftApp.cpp").read_text()
         header = (ROOT / "source/game/core/CMinecraftApp.hpp").read_text()
         self.assertIn("LCE_SIGNIN_INFO mSignInInfo[4]", header)
+        self.assertTrue((ROOT / "source/vendor/_XUSER_SIGNIN_INFO.hpp").is_file())
+        self.assertIn("struct LCE_SIGNIN_INFO : PlayerUID", (ROOT / "source/vendor/_XUSER_SIGNIN_INFO.hpp").read_text())
         self.assertIn("#if LCE_PLATFORM_XBOX360", app)
         self.assertIn("gProfile->GetXUID(pad, &localUID, false)", app)
         self.assertIn("#if !LCE_PLATFORM_XBOX360", app)
