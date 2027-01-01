@@ -133,6 +133,16 @@ void TestXboxOfflineProfile()
     assert(!profile.IsSignedInLive(0));
     assert(!profile.IsGuest(0));
     assert(profile.GetSignedInUsersMask() == 1u);
+    assert(profile.IsValidPlayer(0));
+    assert(profile.GetSlotId(0) == 1);
+    assert(profile.GetSlotId(1) == 0);
+    profile.RegisterAward(12, 321, eAwardType_None, 44, 55);
+    assert(profile.GetRegistrationId(12) == 321);
+    assert(profile.GetAwardId(12) == 12);
+    assert(!profile.CanBeAwarded(0, 12));
+    assert(!profile.IsAwardsFlagSet(0, 12));
+    assert(!profile.RegionIsNorthAmerica());
+    assert(!profile.LocaleIsUSorCanada());
     assert(profile.AllowedToPlayMultiplayer(0));
     assert(profile.GetDisplayName(0) == L"Local Player");
 
