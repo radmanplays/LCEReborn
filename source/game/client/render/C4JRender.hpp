@@ -19,7 +19,11 @@ struct ImageFileBuffer
     int mSize;
 };
 
+#if LCE_PLATFORM_XBOX360
+#include <d3dx9.h>
+#else
 struct D3DXIMAGE_INFO;
+#endif
 struct _XSOCIAL_PREVIEWIMAGE;
 
 class C4JRender
