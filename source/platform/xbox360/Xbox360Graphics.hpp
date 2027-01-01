@@ -17,6 +17,8 @@ public:
     virtual void Shutdown();
     virtual Result BeginFrame();
     virtual Result Present();
+    Result Clear(unsigned int flags);
+    D3DDevice* GetDevice() const { return m_device; }
 
     // Color is D3DCOLOR ARGB. The clear runs in BeginFrame.
     void SetClearColor(unsigned int color) { m_clearColor = color; }
