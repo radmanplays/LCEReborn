@@ -591,7 +591,8 @@ void CStorage::ReadFromProfile(int profile, int)
         return;
     }
 
-    if (fileSize < sizeof(unsigned short))
+    if (fileSize < sizeof(unsigned short)
+        || fileSize > static_cast<size_t>(g_xboxProfileStride) + 1024u * 1024u)
     {
         NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read_Corrupt);
         return;
@@ -678,9 +679,9 @@ void CStorage::DeleteOptionsData(int profile)
 void CStorage::ForceQueuedProfileWrites(int)
 {}
 
-int CStorage::IsOptionsWriteInProgressOrPending(int profile)
+int CStorage::IsOptionsWriteInProgressOrPending(int)
 {
-    return profile >= 0 && profile < 4 ? 0 : 0;
+    return 0;
 }
 
 void CStorage::InitialiseGenericData()
