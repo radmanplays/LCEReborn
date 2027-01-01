@@ -254,6 +254,32 @@ int ThumbnailCallbackForTest(void* context, unsigned char*, unsigned int size)
     return 0;
 }
 
+struct ProfileCallbackState
+{
+    bool defaultCalled;
+    bool dataCalled;
+    int profile;
+    C4JStorage::eOptionsCallback status;
+};
+
+int DefaultOptionsCallbackForTest(void* context, C4JStorage::PROFILESETTINGS*, int profile)
+{
+    ProfileCallbackState* state = static_cast<ProfileCallbackState*>(context);
+    state->defaultCalled = true;
+    state->profile = profile;
+    return 0;
+}
+
+int OptionsDataCallbackForTest(void* context, int profile, unsigned short,
+                               C4JStorage::eOptionsCallback status)
+{
+    ProfileCallbackState* state = static_cast<ProfileCallbackState*>(context);
+    state->dataCalled = true;
+    state->profile = profile;
+    state->status = status;
+    return 0;
+}
+
 
 
 bool gSoundBankLoadedForTest = false;
@@ -417,6 +443,40 @@ void TestCStoragePersistence()
     assert(deleteState.called && deleteState.success);
     nowExists = true;
     assert(storage.DoesSaveExist(&nowExists) == 1 && !nowExists);
+
+    unsigned int profileDefaults[4] = {};
+    unsigned int profileChangedMask = 0;
+    storage.InitialiseProfileData(0x22, 4, 4, profileDefaults, 32, &profileChangedMask);
+    ProfileCallbackState profileState = {
+        false, false, -1, C4JStorage::eOptions_Callback_Idle
+    };
+    storage.SetDefaultOptionsCallback(&DefaultOptionsCallbackForTest, &profileState);
+    storage.SetOptionsDataCallback(&OptionsDataCallbackForTest, &profileState);
+    storage.SetOldProfileVersionCallback(NULL, NULL);
+    assert(storage.GetDashboardProfileSettings(0) != NULL);
+    unsigned char* profileData = storage.GetGameDefinedProfileData(0);
+    assert(profileData != NULL);
+    const unsigned char profilePayload[8] = {1, 3, 5, 7, 9, 11, 13, 15};
+    memcpy(profileData, profilePayload, sizeof(profilePayload));
+    storage.WriteToProfile(0, true, true);
+    assert(profileState.dataCalled && profileState.profile == 0);
+    assert(profileState.status == C4JStorage::eOptions_Callback_Write);
+    assert(storage.IsOptionsWriteInProgressOrPending(0) == 0);
+
+    profileState.dataCalled = false;
+    memset(profileData, 0, sizeof(profilePayload));
+    storage.ReadFromProfile(0, 0);
+    assert(profileState.dataCalled && profileState.status == C4JStorage::eOptions_Callback_Read);
+    assert((profileChangedMask & 1u) != 0);
+    assert(memcmp(profileData, profilePayload, sizeof(profilePayload)) == 0);
+
+    storage.DeleteOptionsData(0);
+    assert(profileState.status == C4JStorage::eOptions_Callback_Read_CorruptDeleted);
+    profileState.defaultCalled = false;
+    profileState.dataCalled = false;
+    storage.ReadFromProfile(0, 0);
+    assert(profileState.defaultCalled && profileState.dataCalled);
+    assert(profileState.status == C4JStorage::eOptions_Callback_Read_Fail);
 
     storage.ResetSaveData();
     assert(rmdir(root) == 0);
