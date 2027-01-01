@@ -2,7 +2,7 @@
 
 ## Where the source comes from
 
-LCEReborn's game code started as a matching decompilation of the Wii U build. The Wii U executable ships unstripped, so its symbols, type info and strings gave the source its names and layouts. The function bodies were written by AI agents reading the compiled code, then compiled and compared with the original until they matched. The Xbox 360 TU75 build was used as a second reference.
+LCEReborn's game code started as a matching decompilation of the Wii U build. The Wii U executable ships unstripped, so its symbols, type info and strings gave the source its names and layouts. The function bodies were written by AI agents reading the compiled code, then compiled and compared with the original until they matched.
 
 The source is derived from the original executable, but it isn't tool output. No file was emitted by a decompiler. Every file is written in the project's own style.
 
