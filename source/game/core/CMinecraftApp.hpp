@@ -19,7 +19,7 @@
 #include "platform/C4JStorage.hpp"
 #include "game/core/CriticalSection.hpp"
 #include "platform/PlatformTiming.hpp"
-#include "vendor/LCE_SIGNIN_INFO.hpp"
+#include "vendor/_XUSER_SIGNIN_INFO.hpp"
 struct NOTIFICATION
 {
     unsigned int type;
