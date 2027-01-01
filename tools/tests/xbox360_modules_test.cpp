@@ -280,6 +280,23 @@ int OptionsDataCallbackForTest(void* context, int profile, unsigned short,
     return 0;
 }
 
+struct GenericDataCallbackState
+{
+    bool called;
+    int slot;
+    int status;
+};
+
+int GenericDataCallbackForTest(void* context, int slot,
+                               C4JStorage::eGeneralData_Callback_Status status, int)
+{
+    GenericDataCallbackState* state = static_cast<GenericDataCallbackState*>(context);
+    state->called = true;
+    state->slot = slot;
+    state->status = static_cast<int>(status);
+    return 0;
+}
+
 
 
 bool gSoundBankLoadedForTest = false;
@@ -477,6 +494,39 @@ void TestCStoragePersistence()
     storage.ReadFromProfile(0, 0);
     assert(profileState.defaultCalled && profileState.dataCalled);
     assert(profileState.status == C4JStorage::eOptions_Callback_Read_Fail);
+
+    storage.InitialiseGenericData();
+    const unsigned char genericPayload[6] = {2, 4, 6, 8, 10, 12};
+    GenericDataCallbackState genericState = {false, -1, -1};
+    assert(storage.WriteToGenericData(0, L"world-options", const_cast<unsigned char*>(genericPayload),
+                                      sizeof(genericPayload), &GenericDataCallbackForTest,
+                                      &genericState) == 1);
+    assert(!genericState.called);
+    storage.Tick();
+    assert(genericState.called && genericState.slot == 0 && genericState.status == 3);
+
+    genericState.called = false;
+    void* genericReadData = NULL;
+    unsigned int genericReadSize = 0;
+    assert(storage.ReadFromGenericData(0, L"world-options", &genericReadData, &genericReadSize,
+                                       &GenericDataCallbackForTest, &genericState) == 1);
+    storage.Tick();
+    assert(genericState.called && genericState.status == 0);
+    assert(genericReadData != NULL && genericReadSize == sizeof(genericPayload));
+    assert(memcmp(genericReadData, genericPayload, sizeof(genericPayload)) == 0);
+    std::free(genericReadData);
+
+    storage.DeleteGenericData(0, L"world-options");
+    genericState.called = false;
+    genericReadData = NULL;
+    genericReadSize = 0;
+    assert(storage.ReadFromGenericData(0, L"world-options", &genericReadData, &genericReadSize,
+                                       &GenericDataCallbackForTest, &genericState) == 1);
+    storage.Tick();
+    assert(genericState.called && genericState.status == 1);
+    assert(genericReadData == NULL && genericReadSize == 0);
+    assert(storage.ReadFromGenericData(0, L"../escape", &genericReadData, &genericReadSize,
+                                       &GenericDataCallbackForTest, &genericState) == 0);
 
     storage.ResetSaveData();
     assert(rmdir(root) == 0);
