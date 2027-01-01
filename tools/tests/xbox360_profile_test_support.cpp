@@ -1,8 +1,6 @@
 #include "game/world/generation/PlayerUID.hpp"
 
-#include <cstring>
-
 PlayerUID::PlayerUID(int)
+    : uuid(), flags(0)
 {
-    std::memset(this, 0, sizeof(PlayerUID));
 }
