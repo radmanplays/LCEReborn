@@ -8,11 +8,12 @@ This branch is a partial Xbox 360 platform port. It is not yet a playable
 LCEReborn game and does not yet produce a game XEX. The smoke title and
 platform-module XEX are separate test programs.
 
-Estimated progress toward a playable game: approximately 17%. This is an
-engineering estimate based on working game features, not a count of files or
-tests. The entry point and a basic single-slot save-list path are now present,
-but the renderer still submits no game geometry and the full game target has
-not been compiled.
+Estimated progress toward a playable game: approximately 18%. This is an
+engineering estimate based on verified platform milestones, not a count of
+files or tests. The platform modules now compile and link natively into a test
+XEX, and offline world/profile data paths have basic persistence. The real
+game renderer still submits no geometry, and a full game XEX has not yet been
+verified.
 
 ## Build and verification
 
@@ -23,20 +24,23 @@ not been compiled.
 - OXDK needs a separately supplied Microsoft Xbox 360 XDK. No SDK is committed
   to the repository. CI restores pre-provisioned licensed SDK and compiler
   caches; it does not download or unpack an XDK installer.
-- Portable platform regression workflow run 74068 passes on commit
-  `245184dc96eef8e7ba93754ba509cefc4c2d46ce`. It covers the host-side
-  platform modules, current save/load/list regression cases, and source-plan
-  checks.
-- OXDK workflow run 74083 is checking that same commit. It has passed the
-  SDK-independent tests and is restoring the cached licensed XDK and patched
-  Xenon LLVM toolchain; native module compilation and linking have not yet
-  been verified for this commit.
-- Earlier OXDK runs reached the module linker. One failed due to a duplicate
-  `gStorage` symbol in the module-test entry point; the redundant definition
-  was removed in commit `b11ae4986c717be86ec8ff4012556d77459b1cfa`.
-- The previously verified OXDK success built the platform-module test XEX
-  and smoke XEX and validated XEX2 structure. That was not a game build.
-- No full-game XEX has been compiled or linked. No emulator or console
+- Portable platform regression workflow run 68392782 passes on commit
+  `7abf148235b5142d6c21b87ec04fcd73a3a54501`. It includes host-side Xbox
+  platform tests, save/load/list and profile/generic-data persistence tests,
+  source-plan checks, and the selected-dependency fetcher test.
+- OXDK workflow run 68006991 passed on commit
+  `d3a3f0d0711ddbf24c6e976b4a2b6ef3fe0ed9b5`. It compiled and linked the
+  Xbox platform modules, built the smoke XEX, validated both XEX2 files, and
+  uploaded the artifacts. It did not build the game target.
+- OXDK workflow run 68418323 is running on commit
+  `09e453f0fdaa147ac6ff1f6ed55ce768e7d3a099`. This revision adds pinned
+  dependency preparation and invokes the real `xbox360_game` CMake target
+  after the module and smoke builds. Its full-game result is not yet known.
+- Earlier native link failures exposed duplicate `gStorage` and unsupported
+  `std::to_wstring`/ `std::to_string` symbols. Those issues were corrected;
+  the successful module/smoke run confirms the current platform-module
+  sources link with OXDK.
+- No complete game XEX has been verified, and no emulator or console
   execution test has been completed.
 - The local development environment does not contain the OXDK checkout,
   patched Xenon LLVM toolchain or supplied XDK.
@@ -61,8 +65,8 @@ some selected implementations still contain placeholders.
 | Input | `Xbox360Input.{hpp,cpp}`, `CInput.{hpp,cpp}` | Uses XInput polling and maps controller state into the game `C_4JInput` interface. Core pad mapping and right-stick bit directions are covered by host tests. Keyboard/text entry and touch/device-specific behavior remain unsupported. |
 | Threading and events | `C4JThreadImpl.*`, `C4JEventImpl.*`, `C4JEventArrayImpl.*`, `CriticalSection.cpp`, `Runtime.*`, `TLSStorage.hpp` | Concrete XDK thread/event, wait, critical-section and TLS primitives. They compile into the small OXDK module test. The shared game still has many standard threading call sites; the OXDK configuration disables standard C++ threading. |
 | Filesystem | `FileApi.*`, `FileSystem.*`, `Xbox360FileSystem.*` | XDK file wrappers, directory access and service functions are present. Atomic temporary-file replacement is used by the lower-level file service. |
-| World save data | `CStorage.*` | Has a bounded in-memory buffer, checked reads and atomic write-through-file-service for one save path. A basic single-slot save-list record, title/thumbnail handoff, load callback, and deletion callback are implemented and host-tested. Recursive file listing, rename, delete and directory creation are present. Multiple independently named save slots, persistent save metadata, device selection, title-specific path policy, options/profile persistence, complete copy/rename flows and DLC mounting/enumeration remain incomplete or stubbed. |
-| Profiles | `CProfile.*` | Placeholder local/offline profile adapter. Startup creates a local profile and Live sign-in remains disabled. Profile identity, achievements, rich presence, avatar services and persistent profile/options storage are not complete. |
+| World save data | `CStorage.*` | Has a bounded in-memory buffer, checked reads and atomic write-through-file-service for one save path. A basic single-slot save-list record, title/thumbnail handoff, load callback, and deletion callback are implemented and host-tested. Lower-level file listing, rename, delete and directory creation are present. Multiple independently named save slots, durable title/thumbnail metadata, device selection, complete save copy/rename flows and DLC mounting/enumeration remain incomplete or stubbed. |
+| Profiles and generic data | `CProfile.*`, `CStorage.*` | Local/offline profile startup; per-pad game-defined profile bytes are stored in a versioned file with atomic replacement, read/write/delete callbacks, and missing/corrupt-file handling. Generic profile data supports queued read/write, bounded reads, atomic writes and delete. Dashboard-specific settings, achievements, rich presence, avatars and multi-account integration remain absent. Portable tests do not prove console power-loss durability. |
 | Graphics device | `Xbox360Graphics.*` | Creates a D3D9 device, clears color/depth, presents and releases it. The adapter can access the device, but no draw pipeline has been completed. |
 | Renderer interface | `Renderer.hpp`, `Renderer.cpp` | Implements the 124 Xbox-side `C4JRender` virtual methods so the engine has a concrete adapter. Device lifecycle, frame begin/present/clear, column-major matrix stacks and aligned memory hooks are implemented and host-tested. Texture/shader methods, command buffers, and GPU geometry submission remain unsupported. `DrawVertices` records the unsupported draw instead of silently pretending it rendered. |
 | Renderer vertex contract | `Xbox360VertexFormat.hpp` | Defines standard/terrain strides, decodes the current 16-byte compact terrain stream, and expands quad indices to triangles. Portable tests cover layout, decode, indices and matrix operations. These CPU helpers are not a GPU renderer. |
@@ -109,11 +113,14 @@ module-test target. There are no `PlatformTiming.cpp` or `TLSStorage.cpp`
 translation units because timing/TLS are currently header-based. The presence
 of an entry point does not yet prove that the complete game source set builds.
 
-The game source plan also expects staged third-party source directories:
+The game source plan expects staged third-party source directories:
 `boost/boost`, `curl/include`, `stb`, `zlib`, `libpng`,
-`libpng-wiiu` and `rapidxml`. A dependency review is needed to decide which
-sources are actually required on Xbox, identify Xenon-compatible versions,
-and avoid bringing in platform-incompatible PC or Wii U dependencies.
+`libpng-wiiu` and `rapidxml`. The OXDK workflow now uses the repository's
+pinned dependency manifest with an explicit allowlist for Boost, zlib, libpng,
+curl headers and stb_image, then creates the expected layout. Wii U-only
+BearSSL, wut and libmocha dependencies are not fetched for the Xbox build.
+This dependency stage is in the current full-game workflow and has not yet
+been confirmed by a completed game build.
 
 ### Required to run the game
 
@@ -130,8 +137,10 @@ and avoid bringing in platform-incompatible PC or Wii U dependencies.
    Discord integrations.
 3. Replace audio stubs with an independently implemented Xbox audio output
    and connect it to the game sound engine.
-4. Finish persistent offline profiles and storage. The current save path is
-   still a single file and does not meet the game's full save/profile contract.
+4. Complete storage and profile integration: multiple save slots, durable
+   title/thumbnail metadata, save rename/copy management, dashboard settings,
+   DLC enumeration/mounting, and power-loss validation. The current world save
+   remains one fixed file despite the newly implemented local profile data.
 5. Audit and adapt unsupported standard threading, synchronization, exception,
    allocation and ABI usage across the game sources. The Xbox modules alone
    do not make the full source tree Xenon-compatible.
@@ -155,6 +164,8 @@ account tokens, Live invites, Live matchmaking or QNet dependencies.
 A green portable workflow proves only the tested host-side logic. A green
 OXDK module workflow proves that the selected small Xbox platform modules
 compile and link into their test XEX with the cached OXDK/XDK toolchain.
-Neither proves that the full game source compiles, that the game renderer
-works, that profile/options data is persistent, that a save survives console
-power loss, or that a complete game XEX boots and runs on hardware.
+The platform-module XEX proves native compilation/linking for the selected
+platform services, not that the complete game source compiles. The current
+portable tests exercise profile and generic-data file behavior, but do not
+prove power-loss durability. Neither result validates the game renderer or
+proves that a complete game XEX boots and runs on hardware.
