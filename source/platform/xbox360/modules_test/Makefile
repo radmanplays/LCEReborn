@@ -15,6 +15,7 @@ SRCS := main.cpp \
         ../Xbox360FileSystem.cpp \
         ../FileApi.cpp \
         ../FileSystem.cpp \
+        ../CInput.cpp \
         ../Runtime.cpp \
         ../C4JThreadImpl.cpp \
         ../C4JEventImpl.cpp \

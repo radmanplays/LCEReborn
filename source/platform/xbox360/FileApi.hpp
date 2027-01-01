@@ -8,19 +8,25 @@
 
 // The engine uses PC-style int file handles. The Xbox backend keeps XDK HANDLEs
 // in an internal table and maps the engine's Win32-shaped calls onto them.
-struct _WIN32_FIND_DATAA
-{
-    unsigned int dwFileAttributes;
-    _FILETIME ftCreationTime;
-    _FILETIME ftLastAccessTime;
-    _FILETIME ftLastWriteTime;
-    unsigned int nFileSizeHigh;
-    unsigned int nFileSizeLow;
-    unsigned int dwReserved0;
-    unsigned int dwReserved1;
-    char cFileName[260];
-    char cAlternateFileName[14];
-};
+// The XDK already declares _WIN32_FIND_DATAA.
+#ifndef INVALID_FILE_ATTRIBUTES
+#define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFu
+#endif
+#ifndef INVALID_FILE_SIZE
+#define INVALID_FILE_SIZE 0xFFFFFFFFu
+#endif
+#ifndef INVALID_SET_FILE_POINTER
+#define INVALID_SET_FILE_POINTER 0xFFFFFFFFu
+#endif
+#ifndef FILE_ATTRIBUTE_DIRECTORY
+#define FILE_ATTRIBUTE_DIRECTORY 0x10u
+#endif
+#ifndef FILE_BEGIN
+#define FILE_BEGIN 0u
+#endif
+#ifndef FILE_END
+#define FILE_END 2u
+#endif
 
 unsigned int LceXboxGetFileSize(int file, unsigned int* fileSizeHigh);
 int LceXboxReadFile(int file, void* buffer, unsigned int bytesToRead, unsigned int* bytesRead, void* overlapped);
@@ -71,9 +77,6 @@ unsigned int GetFileSize(int file, unsigned int* fileSizeHigh);
 // comparisons use int values returned by the wrappers.
 #undef INVALID_HANDLE_VALUE
 #define INVALID_HANDLE_VALUE (-1)
-#ifndef INVALID_FILE_ATTRIBUTES
-#define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFu
-#endif
 #endif
 
 #endif

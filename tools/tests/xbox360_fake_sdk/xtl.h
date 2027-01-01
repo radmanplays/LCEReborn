@@ -99,7 +99,7 @@ struct _SYSTEMTIME
 };
 typedef _SYSTEMTIME SYSTEMTIME;
 
-struct WIN32_FIND_DATAA
+struct _WIN32_FIND_DATAA
 {
     DWORD dwFileAttributes;
     _FILETIME ftCreationTime;
@@ -112,6 +112,7 @@ struct WIN32_FIND_DATAA
     char cFileName[260];
     char cAlternateFileName[14];
 };
+typedef _WIN32_FIND_DATAA WIN32_FIND_DATAA;
 
 namespace fake_xtl
 {
@@ -439,6 +440,13 @@ inline BOOL XSetThreadProcessor(HANDLE, int)
 inline void Sleep(DWORD milliseconds)
 {
     std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
+}
+
+inline DWORD GetTickCount()
+{
+    static const auto start = std::chrono::steady_clock::now();
+    return static_cast<DWORD>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  std::chrono::steady_clock::now() - start).count());
 }
 
 inline DWORD TlsAlloc()

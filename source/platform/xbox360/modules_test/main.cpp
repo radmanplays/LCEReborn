@@ -10,6 +10,8 @@
 #include "platform/xbox360/Xbox360FileSystem.hpp"
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
+#include "platform/xbox360/CInput.hpp"
+#include "platform/xbox360/FileApi.hpp"
 
 class C4JStorage;
 C4JStorage* gStorage = NULL;
@@ -59,6 +61,10 @@ int main()
 
     const unsigned int attributes = LceXboxGetFileAttributesA("xbox360-module-test-missing");
     (void)attributes;
+
+    CInput gameInput;
+    gameInput.Initialise(4, 64, 32);
+    gameInput.Tick();
 
     SetThreadName(0, "main");
     return exitCode == 3 && GetLastFileErrorCodeForViewer() != 0xFFFFFFFFu ? 0 : 1;

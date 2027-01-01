@@ -25,7 +25,7 @@ struct HandleSlot
     int kind;
     HANDLE native;
     bool append;
-    WIN32_FIND_DATAA pending;
+    _WIN32_FIND_DATAA pending;
     bool hasPending;
 };
 
@@ -99,7 +99,7 @@ const char* ResolvePath(const char* path, char (&buffer)[kMaxPath])
     return buffer;
 }
 
-void CopyFindData(const WIN32_FIND_DATAA& source, _WIN32_FIND_DATAA* destination)
+void CopyFindData(const _WIN32_FIND_DATAA& source, _WIN32_FIND_DATAA* destination)
 {
     memset(destination, 0, sizeof(*destination));
     destination->dwFileAttributes = source.dwFileAttributes;
@@ -123,7 +123,7 @@ int FindFirstHandle(const char* fileName, _WIN32_FIND_DATAA* findData)
     if (path == NULL)
         return -1;
 
-    WIN32_FIND_DATAA native;
+    _WIN32_FIND_DATAA native;
     memset(&native, 0, sizeof(native));
     HANDLE handle = ::FindFirstFileA(path, &native);
     if (handle == INVALID_HANDLE_VALUE)
@@ -257,7 +257,7 @@ int LceXboxOpenDir(const char* path, int* directory)
     if (resolvedPattern == NULL)
         return 0;
 
-    WIN32_FIND_DATAA native;
+    _WIN32_FIND_DATAA native;
     memset(&native, 0, sizeof(native));
     HANDLE handle = ::FindFirstFileA(resolvedPattern, &native);
     if (handle == INVALID_HANDLE_VALUE)
@@ -287,7 +287,7 @@ int LceXboxReadDir(int* directory, FSDirEntry* entry)
         return 0;
     for (;;)
     {
-        WIN32_FIND_DATAA native;
+        _WIN32_FIND_DATAA native;
         memset(&native, 0, sizeof(native));
         LockHandles();
         HandleSlot* slot = FindSlot(*directory);
@@ -451,7 +451,7 @@ int LceXboxFindNextFileA(int findHandle, _WIN32_FIND_DATAA* findData)
     UnlockHandles();
     if (handle == INVALID_HANDLE_VALUE)
         return 0;
-    WIN32_FIND_DATAA native;
+    _WIN32_FIND_DATAA native;
     memset(&native, 0, sizeof(native));
     if (!::FindNextFileA(handle, &native))
         return 0;

@@ -19,6 +19,7 @@
 #define LCE_XBOX_FILEAPI_NO_ALIASES 1
 #include "platform/xbox360/FileApi.hpp"
 #include "platform/xbox360/FileSystem.hpp"
+#include "platform/xbox360/CInput.hpp"
 
 C4JStorage* gStorage = NULL;
 
@@ -229,6 +230,69 @@ void TestGraphicsService()
     fake_d3d9::CreateResult() = 0;
 }
 
+void TestCInput()
+{
+    fake_xinput::SetController(0, 1, xbox360::ButtonA, 32767, 0, 0, -32768, 255, 0);
+    fake_xinput::SetController(1, 1, xbox360::ButtonX, 0, 0, 0, 0, 0, 0);
+    fake_xinput::SetController(2, 0, 0, 0, 0, 0, 0, 0, 0);
+    fake_xinput::SetController(3, 1, xbox360::ButtonStart, 0, 0, 0, 0, 0, 0);
+
+    CInput input;
+    input.Initialise(4, 64, 32);
+    input.SetDeadzoneAndMovementRange(10000, 10000, 0x7fff);
+    const unsigned char actionA = 40;
+    const unsigned char actionX = 41;
+    const unsigned char menuStart = 5;
+    input.SetGameJoypadMaps(0, actionA, 1u << 0);
+    input.SetGameJoypadMaps(1, actionX, 1u << 2);
+    input.SetGameJoypadMaps(0, menuStart, 1u << 0);
+    input.SetJoypadMapArraySetupComplete();
+    input.Tick();
+
+    assert(input.IsPadConnected(0) == 1);
+    assert(input.IsPadConnected(1) == 1);
+    assert(input.IsPadConnected(2) == 0);
+    assert(input.IsPadConnected(3) == 1);
+    assert(input.IsDRCConnected() == 1);
+    assert(input.GetGameJoypadMaps(0, actionA) == (1u << 0));
+    assert(input.GetValue(0, actionA, false) == (1u << 0));
+    assert(input.GetValue(1, actionX, false) == (1u << 2));
+    assert(input.ButtonDown(0, actionA));
+    assert(input.ButtonPressed(0, actionA, 0));
+    assert(!input.ButtonReleased(0, actionA));
+    assert(input.GetJoypadStick_LX(0, false) > 0.99f);
+    assert(input.GetJoypadStick_RY(0, false) < -0.99f);
+    assert(input.GetJoypadLTrigger(0, false) == 255);
+    assert(input.GetJoypadRTrigger(0, false) == 0);
+    const float triggerBefore = input.GetJoypadLTrigger(0, false);
+    assert(triggerBefore == 255);
+
+    input.SetMenuDisplayed(0, true);
+    assert(input.GetJoypadStick_LX(0, true) == 0.0f);
+    assert(input.GetJoypadLTrigger(0, true) == 0);
+    assert(!input.ButtonDown(0, actionA));
+    assert(input.ButtonDown(0, menuStart));
+    assert(!input.ButtonPressed(0, actionA, 0));
+    input.SetMenuDisplayed(0, false);
+
+    input.Tick();
+    assert(!input.ButtonPressed(0, actionA, 0));
+    assert(input.ButtonDown(0, actionA));
+
+    fake_xinput::SetController(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    input.Tick();
+    assert(input.IsPadConnected(0) == 0);
+    assert(input.ButtonReleased(0, actionA));
+    assert(!input.ButtonDown(0, actionA));
+    assert(input.GetJoypadStick_LX(0, false) == 0.0f);
+    assert(input.RequestKeyboard(L"", L"", 0, 16, NULL, NULL, C_4JInput::EKeyboardMode_0) == 0);
+    assert(input.GetTouchPadData(0, C_4JInput::ETouchType_0, false) == NULL);
+    assert(input.IsLocalMultiplayerAvailable() == 1);
+    assert(input.LockPad(0, 1) == 1);
+    assert(input.IsPadLocked(0) == 1);
+    assert(input.UnlockPad(0) >= 0);
+}
+
 void TestFileApiWrappers()
 {
     char root[] = "/tmp/lce-xbox360-api-XXXXXX";
@@ -393,6 +457,7 @@ int main()
     TestGraphicsService();
     TestFileSystemService();
     TestFileApiWrappers();
+    TestCInput();
     puts("Xbox 360 platform module tests passed.");
     return 0;
 }
