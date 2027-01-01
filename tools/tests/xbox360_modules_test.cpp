@@ -6,6 +6,7 @@
 #include "platform/xbox360/Xbox360FileSystem.hpp"
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
+#include "platform/xbox360/Xbox360VertexFormat.hpp"
 
 #include <atomic>
 #include <assert.h>
@@ -50,6 +51,47 @@ bool WaitForFlag(const std::atomic<int>& flag, int expected)
     for (int attempt = 0; attempt < 2000 && flag.load() != expected; ++attempt)
         Sleep(1);
     return flag.load() == expected;
+}
+
+
+void TestRendererVertexFormats()
+{
+    xbox360::VertexLayout layout;
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_Default, layout));
+    assert(layout.stride == 32 && !layout.compact && !layout.hasLayerData);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_Terrain, layout));
+    assert(layout.stride == 16 && layout.compact && layout.hasLayerData);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_DefaultLighting, layout));
+    assert(layout.stride == 32);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_TexGen, layout));
+    assert(layout.stride == 32);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_UI, layout));
+    assert(layout.stride == 8);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_ScalingGridUI, layout));
+    assert(layout.stride == 8);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_TiledUI, layout));
+    assert(layout.stride == 8);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_ColouredUI, layout));
+    assert(layout.stride == 20);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_Entity, layout));
+    assert(layout.stride == 32);
+    assert(xbox360::ResolveVertexLayout(C4JRender::eVertexType_EntityLighting, layout));
+    assert(layout.stride == 32);
+    assert(!xbox360::ResolveVertexLayout(C4JRender::eVertexType_Count, layout));
+
+    xbox360::PrimitiveTopology topology;
+    assert(xbox360::ResolvePrimitiveTopology(C4JRender::ePrimitiveType_Triangles, topology));
+    assert(topology == xbox360::PrimitiveTopology::TriangleList);
+    assert(xbox360::ResolvePrimitiveTopology(C4JRender::ePrimitiveType_TriangleStrip, topology));
+    assert(topology == xbox360::PrimitiveTopology::TriangleStrip);
+    assert(xbox360::ResolvePrimitiveTopology(C4JRender::ePrimitiveType_TriangleFan, topology));
+    assert(topology == xbox360::PrimitiveTopology::TriangleFan);
+    assert(xbox360::ResolvePrimitiveTopology(C4JRender::ePrimitiveType_Quads, topology));
+    assert(topology == xbox360::PrimitiveTopology::QuadList);
+    assert(xbox360::ResolvePrimitiveTopology(C4JRender::ePrimitiveType_Lines, topology));
+    assert(topology == xbox360::PrimitiveTopology::LineList);
+    assert(xbox360::ResolvePrimitiveTopology(C4JRender::ePrimitiveType_LineStrip, topology));
+    assert(topology == xbox360::PrimitiveTopology::LineStrip);
 }
 
 void TestEventModes()
@@ -470,6 +512,7 @@ void TestFileSystemService()
 
 int main()
 {
+    TestRendererVertexFormats();
     TestEventModes();
     TestEventArrayAutomaticMode();
     TestEventArrayManualMode();
