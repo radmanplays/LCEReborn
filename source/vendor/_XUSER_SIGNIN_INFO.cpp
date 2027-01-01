@@ -1,5 +1,5 @@
-#include "vendor/_XUSER_SIGNIN_INFO.hpp"
+#include "vendor/LCE_SIGNIN_INFO.hpp"
 
-_XUSER_SIGNIN_INFO::_XUSER_SIGNIN_INFO() : PlayerUID(0)
+LCE_SIGNIN_INFO::LCE_SIGNIN_INFO() : PlayerUID(0)
 {
 }
