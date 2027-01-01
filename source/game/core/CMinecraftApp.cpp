@@ -871,8 +871,10 @@ int CMinecraftApp::SignInChangeCallback(void* context, bool signedIn, unsigned i
                 CGameNetworkManager& network = CGameNetworkManager::sInstance;
                 if (!network.IsInSession())
                 {
+#if !LCE_PLATFORM_XBOX360
                     if (app->GetLiveLinkRequired() && !gProfile->IsSignedInLive(gProfile->GetLockedProfile()))
                         app->SetAction(primaryPad, eXuiAction_ConnectionLost, NULL);
+#endif
                 }
                 else
                 {
@@ -2551,7 +2553,12 @@ int CMinecraftApp::NotificationsCallback(void* context, unsigned int notificatio
 }
 void CMinecraftApp::SetLiveLinkRequired(bool required)
 {
+#if LCE_PLATFORM_XBOX360
+    (void)required;
+    mLiveLinkRequired = false;
+#else
     mLiveLinkRequired = required;
+#endif
 }
 std::wstring CMinecraftApp::GetDebugRootPath()
 {
