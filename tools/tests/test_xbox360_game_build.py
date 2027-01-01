@@ -70,6 +70,10 @@ class GameBuildTest(unittest.TestCase):
         self.assertIn("#if LCE_PLATFORM_XBOX360", app)
         self.assertIn("gProfile->GetXUID(pad, &localUID, false)", app)
         self.assertIn("#if !LCE_PLATFORM_XBOX360", app)
+        live_setter = app.split("void CMinecraftApp::SetLiveLinkRequired", 1)[1].split("\\n}", 1)[0]
+        self.assertIn("mLiveLinkRequired = false;", live_setter)
+        self.assertIn("if (!network.IsInSession())", app)
+        self.assertIn("#if !LCE_PLATFORM_XBOX360\\n                    if (app->GetLiveLinkRequired()", app)
 
     def test_list_includes_all_source_trees(self):
         sources = BUILDER.read_source_list(self.sources)
