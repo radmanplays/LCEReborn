@@ -227,12 +227,12 @@ int LoadCallbackForTest(void* context, bool loaded, bool complete)
 
 
 
+bool gSoundBankLoadedForTest = false;
+
 void SoundBankLoadedForTest()
 {
     gSoundBankLoadedForTest = true;
 }
-
-bool gSoundBankLoadedForTest = false;
 
 void TestXboxSilentAudioBackend()
 {
