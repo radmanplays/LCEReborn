@@ -8,8 +8,8 @@ LCEReborn, not to transplant an older game implementation.
 
 | System | LCEReborn implementation | Xbox 360 reference evidence | Required work |
 | --- | --- | --- | --- |
-| Lifecycle/build | PC `source/platform/pc/Main.cpp`, Wii U `source/platform/wiiu/Main.cpp`; PC CMake builds a host executable | OXDK `docs/xbox360.md` describes XEX2 titles and samples. `MinecraftLCE-7thGen` README lists VS2010 plus Xbox SDK. | Add a true XEX entrypoint/runtime target; smoke build exists, full game lifecycle remains unimplemented |
-| Graphics | `C4JRender` contract; PC OpenGL renderer, Wii U GX2 renderer and separate prepared shader formats | OXDK includes a D3D9 clear sample. `MinecraftLCE-7thGen` README lists DirectX 9c and XDK requirements, but its graphics source was not reviewed. | Implement a separate Xbox D3D9 renderer, Xbox GPU resource lifecycle and native shader pipeline; compare output against the shared render contract |
+| Lifecycle/build | PC `source/platform/pc/Main.cpp`, Wii U `source/platform/wiiu/Main.cpp`; PC CMake builds a host executable | OXDK `docs/xbox360.md` describes XEX2 titles and samples. | Add a true XEX entrypoint/runtime target; smoke build exists, full game lifecycle remains unimplemented |
+| Graphics | `C4JRender` contract; PC OpenGL renderer, Wii U GX2 renderer and separate prepared shader formats | OXDK includes a D3D9 clear sample. | Implement a separate Xbox D3D9 renderer, Xbox GPU resource lifecycle and native shader pipeline; compare output against the shared render contract |
 | Audio | Shared events; SDL-backed PC mixer and decoders; Wii U target excludes selected audio units | None of the reference material reviewed establishes a reusable, licensed audio backend | Identify the chosen SDK's supported audio API, then implement a backend and sound/resource lifecycle |
 | Controller | Shared `C_4JInput`; SDL PC path and Cafe VPAD/KPAD path | Reference README says the source builds for Xbox 360 but gives no controller API details | Implement Xbox controller polling, disconnect/player mapping and shared action semantics |
 | Storage/saves | `C4JStorage`; PC filesystem saves and Wii U Cafe FS/NN save/profile APIs | Reference README's build requirements do not establish save APIs or behavior | Implement user/profile-bound XContent storage, safe interrupted writes and compatible world payloads |
@@ -26,12 +26,6 @@ LCEReborn, not to transplant an older game implementation.
   OXDK states that its own tools are public domain, with third-party licenses
   retained. It is build infrastructure, not a game backend, and is not vendored
   or copied into this repository.
-- **[chrisGrando/MinecraftLCE-7thGen](https://github.com/chrisGrando/MinecraftLCE-7thGen)**
-  — its README explicitly describes the project as the original, almost
-  untouched **leaked** source and lists VS2010, DirectX 9c and console SDKs.
-  The source tree was intentionally not inspected or reused. No license is
-  declared by GitHub for the repository. It is not an acceptable code source;
-  its README supports only the limited build-requirement observation above.
 - **[LCERD/Minecraft-Xbox-360-Decompilation](https://github.com/LCERD/Minecraft-Xbox-360-Decompilation)**
   — README describes a rewrite/decompilation attempt and names XDK 2.0.21119.
   GitHub reports no declared license. Its implementation was not inspected or
