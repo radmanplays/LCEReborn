@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <dirent.h>
 #include <mutex>
 #include <sys/stat.h>
@@ -88,16 +89,44 @@ typedef _FILETIME FILETIME;
 
 struct _SYSTEMTIME
 {
-    WORD year;
-    WORD month;
-    WORD dayOfWeek;
-    WORD day;
-    WORD hour;
-    WORD minute;
-    WORD second;
-    WORD milliseconds;
+    WORD wYear;
+    WORD wMonth;
+    WORD wDayOfWeek;
+    WORD wDay;
+    WORD wHour;
+    WORD wMinute;
+    WORD wSecond;
+    WORD wMilliseconds;
 };
 typedef _SYSTEMTIME SYSTEMTIME;
+
+inline BOOL QueryPerformanceCounter(LARGE_INTEGER* value)
+{
+    value->QuadPart = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                          std::chrono::steady_clock::now().time_since_epoch())
+                          .count();
+    return TRUE;
+}
+
+inline BOOL QueryPerformanceFrequency(LARGE_INTEGER* value)
+{
+    value->QuadPart = 1000000000LL;
+    return TRUE;
+}
+
+inline void GetSystemTime(SYSTEMTIME* value)
+{
+    const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    const std::tm* utc = std::gmtime(&now);
+    value->wYear = static_cast<WORD>(utc->tm_year + 1900);
+    value->wMonth = static_cast<WORD>(utc->tm_mon + 1);
+    value->wDayOfWeek = static_cast<WORD>(utc->tm_wday);
+    value->wDay = static_cast<WORD>(utc->tm_mday);
+    value->wHour = static_cast<WORD>(utc->tm_hour);
+    value->wMinute = static_cast<WORD>(utc->tm_min);
+    value->wSecond = static_cast<WORD>(utc->tm_sec);
+    value->wMilliseconds = 0;
+}
 
 struct _WIN32_FIND_DATAA
 {
