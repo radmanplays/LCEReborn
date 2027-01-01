@@ -6,6 +6,7 @@
 #include "platform/xbox360/Xbox360FileSystem.hpp"
 #include "platform/xbox360/Xbox360Graphics.hpp"
 #include "platform/xbox360/Xbox360Input.hpp"
+#include "platform/xbox360/CStorage.hpp"
 #include "platform/xbox360/Xbox360VertexFormat.hpp"
 
 #include <atomic>
@@ -92,6 +93,77 @@ void TestRendererVertexFormats()
     assert(topology == xbox360::PrimitiveTopology::LineList);
     assert(xbox360::ResolvePrimitiveTopology(C4JRender::ePrimitiveType_LineStrip, topology));
     assert(topology == xbox360::PrimitiveTopology::LineStrip);
+}
+
+
+struct SaveCallbackState
+{
+    bool called;
+    bool success;
+};
+
+int SaveCallbackForTest(void* context, bool success)
+{
+    SaveCallbackState* state = static_cast<SaveCallbackState*>(context);
+    state->called = true;
+    state->success = success;
+    return 0;
+}
+
+int LoadCallbackForTest(void* context, bool loaded, bool complete)
+{
+    SaveCallbackState* state = static_cast<SaveCallbackState*>(context);
+    state->called = true;
+    state->success = loaded && complete;
+    return 0;
+}
+
+void TestCStoragePersistence()
+{
+    char root[] = "/tmp/lce-xbox360-save-XXXXXX";
+    assert(mkdtemp(root) != NULL);
+    char savePath[512];
+    snprintf(savePath, sizeof(savePath), "%s/world.sav", root);
+
+    CStorage storage;
+    bool existed = true;
+    storage.Init(0, L"", savePath, 99, NULL, NULL, "", &existed);
+    assert(!existed);
+
+    const char payload[] = "save-data-v1";
+    char* allocation = static_cast<char*>(storage.AllocateSaveData(sizeof(payload) - 1));
+    assert(allocation != NULL);
+    memcpy(allocation, payload, sizeof(payload) - 1);
+
+    SaveCallbackState saveState = {false, false};
+    assert(storage.SaveSaveData(&SaveCallbackForTest, &saveState) == C4JStorage::ESaveGame_SaveComplete);
+    assert(saveState.called && saveState.success);
+
+    bool nowExists = false;
+    assert(storage.DoesSaveExist(&nowExists) == 1 && nowExists);
+    assert(storage.GetSaveSize() == static_cast<int>(sizeof(payload) - 1));
+
+    storage.ResetSaveData();
+    SaveCallbackState loadState = {false, false};
+    assert(storage.LoadSaveData(NULL, &LoadCallbackForTest, &loadState) == C4JStorage::ESaveGame_LoadComplete);
+    assert(loadState.called && loadState.success);
+    assert(storage.GetSaveSize() == static_cast<int>(sizeof(payload) - 1));
+
+    char recovered[sizeof(payload)];
+    memset(recovered, 0, sizeof(recovered));
+    unsigned int recoveredSize = 0;
+    storage.GetSaveData(recovered, &recoveredSize);
+    assert(recoveredSize == sizeof(payload) - 1);
+    assert(memcmp(recovered, payload, sizeof(payload) - 1) == 0);
+
+    assert(XboxFileSystemServiceInstance().RemoveFile(savePath).Succeeded());
+    SaveCallbackState missingState = {false, false};
+    assert(storage.LoadSaveData(NULL, &LoadCallbackForTest, &missingState) == C4JStorage::ESaveGame_LoadFailed);
+    assert(!missingState.called);
+    assert(storage.SaveSaveData(NULL, NULL) == C4JStorage::ESaveGame_SaveFailed);
+
+    storage.ResetSaveData();
+    assert(rmdir(root) == 0);
 }
 
 void TestEventModes()
@@ -513,6 +585,7 @@ void TestFileSystemService()
 int main()
 {
     TestRendererVertexFormats();
+    TestCStoragePersistence();
     TestEventModes();
     TestEventArrayAutomaticMode();
     TestEventArrayManualMode();
