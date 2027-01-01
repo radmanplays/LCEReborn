@@ -19,7 +19,7 @@
 #include "platform/C4JStorage.hpp"
 #include "game/core/CriticalSection.hpp"
 #include "platform/PlatformTiming.hpp"
-#include "vendor/_XUSER_SIGNIN_INFO.hpp"
+#include "vendor/LCE_SIGNIN_INFO.hpp"
 struct NOTIFICATION
 {
     unsigned int type;
@@ -589,7 +589,7 @@ private:
     bool mDLCInstallPending;
     int mDLCInstallCount;
     int mDLCInstallIndex;
-    _XUSER_SIGNIN_INFO mSignInInfo[4];
+    LCE_SIGNIN_INFO mSignInInfo[4];
     arrayWithLength<unsigned char> mBanListBuffers[4];
     bool mUnusedBanListFlag;
     bool mBanListRead[4];
