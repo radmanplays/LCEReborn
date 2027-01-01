@@ -8,6 +8,23 @@
 #include <algorithm>
 #include <cwchar>
 
+static char g_xboxSavePath[512] = "save.dat";
+static void* g_xboxSaveData = nullptr;
+static unsigned int g_xboxSaveSize = 0;
+static unsigned int g_xboxSaveCapacity = 0;
+static wchar_t g_xboxSaveTitle[128] = L"Saved World";
+static SAVE_DETAILS g_xboxSaveDetails = {};
+static SAVE_INFO g_xboxSaveInfo = {};
+static bool g_xboxSavesInfoAvailable = false;
+static unsigned char* g_xboxDefaultImage = nullptr;
+static unsigned int g_xboxDefaultImageSize = 0;
+static unsigned char* g_xboxDefaultThumbnail = nullptr;
+static unsigned int g_xboxDefaultThumbnailSize = 0;
+static unsigned char* g_xboxSaveImage = nullptr;
+static unsigned int g_xboxSaveImageSize = 0;
+static unsigned char* g_xboxSaveThumbnail = nullptr;
+static unsigned int g_xboxSaveThumbnailSize = 0;
+
 C4JStorage* gStorage = new CStorage();
 
 CStorage::CStorage()
@@ -30,22 +47,6 @@ CStorage::~CStorage()
 void CStorage::Tick()
 {}
 
-static char g_xboxSavePath[512] = "save.dat";
-static void* g_xboxSaveData = nullptr;
-static unsigned int g_xboxSaveSize = 0;
-static unsigned int g_xboxSaveCapacity = 0;
-static wchar_t g_xboxSaveTitle[128] = L"Saved World";
-static SAVE_DETAILS g_xboxSaveDetails = {};
-static SAVE_INFO g_xboxSaveInfo = {};
-static bool g_xboxSavesInfoAvailable = false;
-static unsigned char* g_xboxDefaultImage = nullptr;
-static unsigned int g_xboxDefaultImageSize = 0;
-static unsigned char* g_xboxDefaultThumbnail = nullptr;
-static unsigned int g_xboxDefaultThumbnailSize = 0;
-static unsigned char* g_xboxSaveImage = nullptr;
-static unsigned int g_xboxSaveImageSize = 0;
-static unsigned char* g_xboxSaveThumbnail = nullptr;
-static unsigned int g_xboxSaveThumbnailSize = 0;
 
 static std::vector<CONTENT_DATA> g_xboxInstalledPacks;
 
