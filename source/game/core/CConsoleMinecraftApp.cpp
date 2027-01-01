@@ -114,7 +114,8 @@ void ShutdownAndExit()
 
 CConsoleMinecraftApp::CConsoleMinecraftApp() : CMinecraftApp()
 {
-    memset(m_productCode, 0, sizeof(m_productCode) + sizeof(m_productSKU));
+    memset(m_productCode, 0, sizeof(m_productCode));
+    m_productSKU = 0;
     m_noSpaceForSaveQuota = false;
     m_drcCheckPlayerCountEnabled = true;
     m_signInResult = 0;
