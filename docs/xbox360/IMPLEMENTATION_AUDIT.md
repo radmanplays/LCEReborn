@@ -8,9 +8,11 @@ This branch is a partial Xbox 360 platform port. It is not yet a playable
 LCEReborn game and does not yet produce a game XEX. The smoke title and
 platform-module XEX are separate test programs.
 
-Estimated progress toward a playable game: approximately 16%. This is an
+Estimated progress toward a playable game: approximately 17%. This is an
 engineering estimate based on working game features, not a count of files or
-tests.
+tests. The entry point and a basic single-slot save-list path are now present,
+but the renderer still submits no game geometry and the full game target has
+not been compiled.
 
 ## Build and verification
 
@@ -21,18 +23,19 @@ tests.
 - OXDK needs a separately supplied Microsoft Xbox 360 XDK. No SDK is committed
   to the repository. CI restores pre-provisioned licensed SDK and compiler
   caches; it does not download or unpack an XDK installer.
-- Portable platform regression workflow run 62 is checking the current
-  renderer adapter and matrix tests. Runs 59 and 61 reached test execution but
-  failed on an outdated expectation that frame clear only targeted color;
-  the test has now been corrected to include the depth buffer. Earlier
-  portable workflows passed the storage/profile regression suite.
-- OXDK workflow run 75 stopped in the shared portable preflight on that same
-  outdated clear-flag assertion, before compiling the native modules. A new
-  native run is queued for the corrected test and renderer adapter.
-- The last verified OXDK success remains run 52 on commit
-  `7412c80c9c1d567b697b00a9f0a8b0067b72d7fa`, which built the platform-module
-  test XEX and smoke XEX and validated XEX2 structure. This was not a game
-  build.
+- Portable platform regression workflow run 74068 passes on commit
+  `245184dc96eef8e7ba93754ba509cefc4c2d46ce`. It covers the host-side
+  platform modules, current save/load/list regression cases, and source-plan
+  checks.
+- OXDK workflow run 74083 is checking that same commit. It has passed the
+  SDK-independent tests and is restoring the cached licensed XDK and patched
+  Xenon LLVM toolchain; native module compilation and linking have not yet
+  been verified for this commit.
+- Earlier OXDK runs reached the module linker. One failed due to a duplicate
+  `gStorage` symbol in the module-test entry point; the redundant definition
+  was removed in commit `b11ae4986c717be86ec8ff4012556d77459b1cfa`.
+- The previously verified OXDK success built the platform-module test XEX
+  and smoke XEX and validated XEX2 structure. That was not a game build.
 - No full-game XEX has been compiled or linked. No emulator or console
   execution test has been completed.
 - The local development environment does not contain the OXDK checkout,
@@ -58,13 +61,13 @@ some selected implementations still contain placeholders.
 | Input | `Xbox360Input.{hpp,cpp}`, `CInput.{hpp,cpp}` | Uses XInput polling and maps controller state into the game `C_4JInput` interface. Core pad mapping and right-stick bit directions are covered by host tests. Keyboard/text entry and touch/device-specific behavior remain unsupported. |
 | Threading and events | `C4JThreadImpl.*`, `C4JEventImpl.*`, `C4JEventArrayImpl.*`, `CriticalSection.cpp`, `Runtime.*`, `TLSStorage.hpp` | Concrete XDK thread/event, wait, critical-section and TLS primitives. They compile into the small OXDK module test. The shared game still has many standard threading call sites; the OXDK configuration disables standard C++ threading. |
 | Filesystem | `FileApi.*`, `FileSystem.*`, `Xbox360FileSystem.*` | XDK file wrappers, directory access and service functions are present. Atomic temporary-file replacement is used by the lower-level file service. |
-| World save data | `CStorage.*` | Has a bounded in-memory buffer, checked reads and atomic write-through-file-service for the current single save path. Recursive file listing, rename, delete and directory creation are implemented and host-tested. A small in-memory server-pack list is present. The full console save system is not implemented: multiple save slots, metadata, thumbnails, device selection, title-specific path policy, options/profile persistence and DLC mounting/enumeration remain incomplete or stubbed. |
-| Profiles | `CProfile.*` | Placeholder local/offline profile adapter. Several methods are no-ops; `IsSignedIn` currently returns true as a compatibility stub. Achievements, profile persistence, player identity and profile UI are not implemented. |
+| World save data | `CStorage.*` | Has a bounded in-memory buffer, checked reads and atomic write-through-file-service for one save path. A basic single-slot save-list record, title/thumbnail handoff, load callback, and deletion callback are implemented and host-tested. Recursive file listing, rename, delete and directory creation are present. Multiple independently named save slots, persistent save metadata, device selection, title-specific path policy, options/profile persistence, complete copy/rename flows and DLC mounting/enumeration remain incomplete or stubbed. |
+| Profiles | `CProfile.*` | Placeholder local/offline profile adapter. Startup creates a local profile and Live sign-in remains disabled. Profile identity, achievements, rich presence, avatar services and persistent profile/options storage are not complete. |
 | Graphics device | `Xbox360Graphics.*` | Creates a D3D9 device, clears color/depth, presents and releases it. The adapter can access the device, but no draw pipeline has been completed. |
 | Renderer interface | `Renderer.hpp`, `Renderer.cpp` | Implements the 124 Xbox-side `C4JRender` virtual methods so the engine has a concrete adapter. Device lifecycle, frame begin/present/clear, column-major matrix stacks and aligned memory hooks are implemented and host-tested. Texture/shader methods, command buffers, and GPU geometry submission remain unsupported. `DrawVertices` records the unsupported draw instead of silently pretending it rendered. |
 | Renderer vertex contract | `Xbox360VertexFormat.hpp` | Defines standard/terrain strides, decodes the current 16-byte compact terrain stream, and expands quad indices to triangles. Portable tests cover layout, decode, indices and matrix operations. These CPU helpers are not a GPU renderer. |
 | Networking | `source/net/NetSocket.cpp`, `CPlatformNetworkManagerLan.*`, `NetLink.*`, `NetDiscovery.*` | XNet/Winsock sockets, DNS, direct TCP/UDP and local LAN beacon discovery are wired into the shared LAN path. Xbox Live/QNet is not used. Internet connections beyond LAN require directly reachable addresses; there is no relay or full NAT traversal. |
-| Service lifecycle | `Xbox360Services.hpp`, `Xbox360Platform.*` | Service contracts and a generic ordered lifecycle model exist. There is not yet a complete runtime composition for all memory, threading, file, storage, graphics, audio, input and networking services. |
+| Game startup | `source/platform/xbox360/Main.cpp`, `CConsoleMinecraftApp.cpp` | A platform entry point now initializes core services, offline profile, storage, game caches, the shared Minecraft runtime, local network manager, and a frame/UI loop. It has not yet been included in a full native game compile/link or run on console. |
 
 ## Renderer reuse review
 
@@ -99,15 +102,12 @@ units: 2,845 selected game sources, 12 vendor sources, 8 shared network
 sources and 15 existing Xbox platform sources. The source inventory is
 generated, but the real game build is blocked.
 
-The required platform-file list currently has 12 of 13 entries. The remaining
-missing file is:
-
-- `source/platform/xbox360/Main.cpp`
-
-A concrete `Renderer.hpp` and `Renderer.cpp` now exist and the renderer source
-is included in the OXDK module-test target. There are no
-`PlatformTiming.cpp` or `TLSStorage.cpp` translation units because timing/TLS
-are currently header-based.
+The required platform-file list now has all 13 of 13 entries, including
+`source/platform/xbox360/Main.cpp`. A concrete `Renderer.hpp` and
+`Renderer.cpp` exist and the renderer source is included in the OXDK
+module-test target. There are no `PlatformTiming.cpp` or `TLSStorage.cpp`
+translation units because timing/TLS are currently header-based. The presence
+of an entry point does not yet prove that the complete game source set builds.
 
 The game source plan also expects staged third-party source directories:
 `boost/boost`, `curl/include`, `stb`, `zlib`, `libpng`,
@@ -122,10 +122,12 @@ and avoid bringing in platform-incompatible PC or Wii U dependencies.
    vertex input, indexed/primitive drawing, texture upload/sampling, matrices,
    blending/depth/culling, viewport/scissor, command buffers and resource
    lifetime. The existing clear/present service is only the first device step.
-2. Add a real Xbox `Main.cpp` startup, initialization, frame loop, orderly
-   shutdown and platform-specific system entry. The PC `Main.cpp` is not
-   reusable as-is because it depends on SDL, PC launch options, desktop
-   services and Discord integrations.
+2. Finish and compile the Xbox `Main.cpp` startup, initialization, frame
+   loop, orderly shutdown and platform-specific system entry. The initial
+   shared-game lifecycle is present, but the full game target and real
+   console boot path are not verified. The PC `Main.cpp` is not reusable
+   as-is because it depends on SDL, PC launch options, desktop services and
+   Discord integrations.
 3. Replace audio stubs with an independently implemented Xbox audio output
    and connect it to the game sound engine.
 4. Finish persistent offline profiles and storage. The current save path is
@@ -154,5 +156,5 @@ A green portable workflow proves only the tested host-side logic. A green
 OXDK module workflow proves that the selected small Xbox platform modules
 compile and link into their test XEX with the cached OXDK/XDK toolchain.
 Neither proves that the full game source compiles, that the game renderer
-works, that a save survives console power loss, or that a complete game XEX
-boots and runs on hardware.
+works, that profile/options data is persistent, that a save survives console
+power loss, or that a complete game XEX boots and runs on hardware.
