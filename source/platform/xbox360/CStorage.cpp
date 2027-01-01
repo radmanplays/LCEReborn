@@ -74,25 +74,18 @@ bool ListXboxFilesRecursive(const std::string& folder, const std::string& prefix
 }
 }
 
-void CStorage::Init(unsigned int, const wchar_t*, const char* fileName, int, SavingMessageCallback, void*, const char*, bool* exists)
+void CStorage::Init(unsigned int, const wchar_t*, const char* fileName, int, SavingMessageCallback, void*, const char*, bool* noSpaceForSaveQuota)
 {
+    if (noSpaceForSaveQuota != nullptr)
+        *noSpaceForSaveQuota = false;
+
     if (fileName != nullptr && fileName[0] != '\0')
     {
         const size_t length = std::strlen(fileName);
         if (length >= sizeof(g_xboxSavePath))
-        {
-            if (exists != nullptr)
-                *exists = false;
             return;
-        }
         std::memcpy(g_xboxSavePath, fileName, length + 1);
     }
-
-    xbox360::XboxFileSystemService& files = XboxFileSystemServiceInstance();
-    size_t fileSize = 0;
-    const xbox360::Result result = files.ReadFile(g_xboxSavePath, nullptr, 0, fileSize);
-    if (exists != nullptr)
-        *exists = result.Succeeded() || result.status == xbox360::Status::NoSpace;
 }
 
 void CStorage::SetGameSaveFolderTitle(const wchar_t* title)
