@@ -18,10 +18,7 @@ external research only; no SDK files were fetched through this repository.
 | 2.0.21119 | The README for the LCERD Xbox 360 decompilation names this version and says that project copies `XDK/include`, `XDK/lib`, and `XDK/bin` into a `Compiler` folder. It does not establish the OXDK layout or show an OXDK build. | **Unknown; not tested** | The README is evidence only for that project's stated toolchain. OXDK needs its own expected headers/tools and ABI-translated library path; matching the `xboxkrnl.lib` marker alone would not prove compatibility. |
 | 2.0.21256.3 | External MoonX360 build notes name this release and the Jul12 compiler layout. OXDK docs do not identify this release or claim compatibility with it. | **Unknown; not tested** | No installer or archive was downloaded or inspected here. No claim is made that any specific archive is lawful or matches OXDK's expected layout. |
 
-**Conclusion:** neither version is marked compatible. The XDK version used by
-`MinecraftLCE-7thGen` is not evidence that the SDK is compatible with OXDK;
-that repository labels its source as leaked and describes a Visual
-Studio/XDK workflow rather than OXDK. No SDK headers, libraries, executables or
+**Conclusion:** neither version is marked compatible. No SDK headers, libraries, executables or
 local configuration are stored in this repository.
 
 The old GitHub Actions workflow and installer extraction script were removed.
