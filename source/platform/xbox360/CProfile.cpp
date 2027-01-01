@@ -89,6 +89,7 @@ CProfile::CProfile()
       mRichPresenceStringHandler(nullptr),
       mAwardHandler(nullptr),
       mAwardContext(nullptr),
+      mInitialisedSaveDirectories(0),
       mAwardThread(nullptr),
       mAwardThreadExit(true)
 {
