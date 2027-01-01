@@ -24,6 +24,20 @@ static unsigned char* g_xboxSaveImage = nullptr;
 static unsigned int g_xboxSaveImageSize = 0;
 static unsigned char* g_xboxSaveThumbnail = nullptr;
 static unsigned int g_xboxSaveThumbnailSize = 0;
+static unsigned short g_xboxProfileVersion = 0;
+static unsigned int g_xboxProfileStride = 0;
+static unsigned int g_xboxProfileCount = 0;
+static unsigned int* g_xboxProfileDataSizes = nullptr;
+static unsigned char* g_xboxGameProfileData = nullptr;
+static C4JStorage::PROFILESETTINGS g_xboxDashboardProfileSettings[4] = {};
+static C4JStorage::DefaultOptionsCallback g_xboxDefaultOptionsCallback = nullptr;
+static void* g_xboxDefaultOptionsContext = nullptr;
+static C4JStorage::OptionsDataCallback g_xboxOptionsDataCallback = nullptr;
+static void* g_xboxOptionsDataContext = nullptr;
+static C4JStorage::OldProfileVersionCallback g_xboxOldProfileVersionCallback = nullptr;
+static void* g_xboxOldProfileVersionContext = nullptr;
+static unsigned char* g_xboxOptionsIcon = nullptr;
+static unsigned int g_xboxOptionsIconSize = 0;
 
 C4JStorage* gStorage = new CStorage();
 
@@ -42,6 +56,14 @@ CStorage::~CStorage()
     g_xboxDefaultThumbnail = nullptr;
     g_xboxSaveImage = nullptr;
     g_xboxSaveThumbnail = nullptr;
+    std::free(g_xboxGameProfileData);
+    g_xboxGameProfileData = nullptr;
+    g_xboxProfileStride = 0;
+    g_xboxProfileCount = 0;
+    g_xboxProfileDataSizes = nullptr;
+    std::free(g_xboxOptionsIcon);
+    g_xboxOptionsIcon = nullptr;
+    g_xboxOptionsIconSize = 0;
 }
 
 void CStorage::Tick()
@@ -52,6 +74,33 @@ static std::vector<CONTENT_DATA> g_xboxInstalledPacks;
 
 namespace
 {
+std::string XboxOptionsPath(int profile)
+{
+    std::string root(g_xboxSavePath);
+    const size_t separator = root.find_last_of("/\\");
+    if (separator == std::string::npos)
+        root.clear();
+    else
+        root.resize(separator + 1);
+
+    char name[32] = {};
+    std::snprintf(name, sizeof(name), "options_%d.dat", profile);
+    return root + name;
+}
+
+void NotifyOptionsData(int profile, C4JStorage::eOptionsCallback status)
+{
+    if (g_xboxOptionsDataCallback != nullptr)
+        g_xboxOptionsDataCallback(g_xboxOptionsDataContext, profile, 0, status);
+}
+
+void NotifyDefaultOptions(int profile)
+{
+    if (g_xboxDefaultOptionsCallback != nullptr)
+        g_xboxDefaultOptionsCallback(g_xboxDefaultOptionsContext,
+                                     &g_xboxDashboardProfileSettings[profile], profile);
+}
+
 bool ListXboxFilesRecursive(const std::string& folder, const std::string& prefix, unsigned int depth,
                             std::vector<std::string>& paths, std::vector<unsigned long long>& sizes)
 {
@@ -462,38 +511,177 @@ void CStorage::GetSaveThumbnail(unsigned char** data, int* size)
         *size = static_cast<int>(g_xboxSaveThumbnailSize);
 }
 
-void CStorage::InitialiseProfileData(unsigned short, unsigned int, unsigned int, unsigned int*, int, unsigned int*)
-{}
+void CStorage::InitialiseProfileData(unsigned short version, unsigned int profileCount,
+                                     unsigned int, unsigned int*, int gameDataSize,
+                                     unsigned int* gameDataSizes)
+{
+    if (gameDataSize < 0)
+        gameDataSize = 0;
+    const unsigned int boundedProfiles = profileCount > 4 ? 4 : profileCount;
+    const unsigned int totalSize = static_cast<unsigned int>(gameDataSize);
 
-int CStorage::SetDefaultOptionsCallback(DefaultOptionsCallback, void*)
-{ return {}; }
+    unsigned char* replacement = static_cast<unsigned char*>(
+        std::calloc(totalSize != 0 ? totalSize : 1, 1));
+    if (replacement == nullptr)
+        return;
 
-void CStorage::SetOptionsDataCallback(OptionsDataCallback, void*)
-{}
+    std::free(g_xboxGameProfileData);
+    g_xboxGameProfileData = replacement;
+    g_xboxProfileVersion = version;
+    g_xboxProfileCount = boundedProfiles;
+    g_xboxProfileStride = boundedProfiles != 0 ? totalSize / boundedProfiles : 0;
+    g_xboxProfileDataSizes = gameDataSizes;
+    if (g_xboxProfileDataSizes != nullptr)
+        *g_xboxProfileDataSizes = 0;
 
-int CStorage::SetOldProfileVersionCallback(OldProfileVersionCallback, void*)
-{ return {}; }
+    for (unsigned int profile = 0; profile < 4; ++profile)
+        std::memset(&g_xboxDashboardProfileSettings[profile], 0,
+                    sizeof(g_xboxDashboardProfileSettings[profile]));
+}
 
-C4JStorage::PROFILESETTINGS* CStorage::GetDashboardProfileSettings(int)
-{ return {}; }
+int CStorage::SetDefaultOptionsCallback(DefaultOptionsCallback callback, void* context)
+{
+    g_xboxDefaultOptionsCallback = callback;
+    g_xboxDefaultOptionsContext = context;
+    return 0;
+}
 
-unsigned char* CStorage::GetGameDefinedProfileData(int)
-{ return {}; }
+void CStorage::SetOptionsDataCallback(OptionsDataCallback callback, void* context)
+{
+    g_xboxOptionsDataCallback = callback;
+    g_xboxOptionsDataContext = context;
+}
 
-void CStorage::ReadFromProfile(int, int)
-{}
+int CStorage::SetOldProfileVersionCallback(OldProfileVersionCallback callback, void* context)
+{
+    g_xboxOldProfileVersionCallback = callback;
+    g_xboxOldProfileVersionContext = context;
+    return 0;
+}
 
-void CStorage::WriteToProfile(int, bool, bool)
-{}
+C4JStorage::PROFILESETTINGS* CStorage::GetDashboardProfileSettings(int profile)
+{
+    if (profile < 0 || profile >= 4)
+        return nullptr;
+    return &g_xboxDashboardProfileSettings[profile];
+}
 
-void CStorage::DeleteOptionsData(int)
-{}
+unsigned char* CStorage::GetGameDefinedProfileData(int profile)
+{
+    if (profile < 0 || profile >= static_cast<int>(g_xboxProfileCount)
+        || g_xboxGameProfileData == nullptr)
+        return nullptr;
+    return g_xboxGameProfileData + g_xboxProfileStride * static_cast<unsigned int>(profile);
+}
+
+void CStorage::ReadFromProfile(int profile, int)
+{
+    if (profile < 0 || profile >= static_cast<int>(g_xboxProfileCount)
+        || g_xboxGameProfileData == nullptr)
+        return;
+
+    const std::string path = XboxOptionsPath(profile);
+    size_t fileSize = 0;
+    const xbox360::Result query = XboxFileSystemServiceInstance().ReadFile(
+        path.c_str(), nullptr, 0, fileSize);
+    if (!query.Succeeded() && query.status != xbox360::Status::NoSpace)
+    {
+        NotifyDefaultOptions(profile);
+        NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read_Fail);
+        return;
+    }
+
+    if (fileSize < sizeof(unsigned short))
+    {
+        NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read_Corrupt);
+        return;
+    }
+
+    std::vector<unsigned char> contents(fileSize);
+    size_t bytesRead = 0;
+    const xbox360::Result read = XboxFileSystemServiceInstance().ReadFile(
+        path.c_str(), contents.data(), contents.size(), bytesRead);
+    if (!read.Succeeded() || bytesRead != fileSize)
+    {
+        NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read_Corrupt);
+        return;
+    }
+
+    unsigned short storedVersion = 0;
+    std::memcpy(&storedVersion, contents.data(), sizeof(storedVersion));
+    const size_t available = contents.size() - sizeof(storedVersion);
+    if (storedVersion == g_xboxProfileVersion && available < g_xboxProfileStride)
+    {
+        NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read_Corrupt);
+        return;
+    }
+    if (storedVersion != g_xboxProfileVersion && g_xboxOldProfileVersionCallback == nullptr)
+    {
+        NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read_Fail);
+        return;
+    }
+
+    unsigned char* destination = GetGameDefinedProfileData(profile);
+    if (destination == nullptr)
+    {
+        NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read_Fail);
+        return;
+    }
+    std::memset(destination, 0, g_xboxProfileStride);
+    std::memcpy(destination, contents.data() + sizeof(storedVersion),
+                std::min(available, static_cast<size_t>(g_xboxProfileStride)));
+
+    if (storedVersion != g_xboxProfileVersion)
+        g_xboxOldProfileVersionCallback(g_xboxOldProfileVersionContext, destination,
+                                        storedVersion, profile);
+
+    if (g_xboxProfileDataSizes != nullptr)
+        *g_xboxProfileDataSizes |= 1u << profile;
+    NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read);
+}
+
+void CStorage::WriteToProfile(int profile, bool write, bool)
+{
+    if (!write || profile < 0 || profile >= static_cast<int>(g_xboxProfileCount)
+        || g_xboxGameProfileData == nullptr)
+        return;
+
+    const size_t byteCount = sizeof(g_xboxProfileVersion) + g_xboxProfileStride;
+    std::vector<unsigned char> contents(byteCount);
+    std::memcpy(contents.data(), &g_xboxProfileVersion, sizeof(g_xboxProfileVersion));
+    const unsigned char* source = GetGameDefinedProfileData(profile);
+    if (source == nullptr)
+    {
+        NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Write_Fail);
+        return;
+    }
+    if (g_xboxProfileStride != 0)
+        std::memcpy(contents.data() + sizeof(g_xboxProfileVersion), source, g_xboxProfileStride);
+
+    const std::string path = XboxOptionsPath(profile);
+    const xbox360::Result result = XboxFileSystemServiceInstance().WriteFileAtomic(
+        path.c_str(), contents.data(), contents.size());
+    NotifyOptionsData(profile, result.Succeeded() ? C4JStorage::eOptions_Callback_Write
+                                                   : C4JStorage::eOptions_Callback_Write_Fail);
+}
+
+void CStorage::DeleteOptionsData(int profile)
+{
+    if (profile < 0 || profile >= static_cast<int>(g_xboxProfileCount))
+        return;
+    const std::string path = XboxOptionsPath(profile);
+    const xbox360::Result result = XboxFileSystemServiceInstance().RemoveFile(path.c_str());
+    if (result.Succeeded())
+        NotifyOptionsData(profile, C4JStorage::eOptions_Callback_Read_CorruptDeleted);
+}
 
 void CStorage::ForceQueuedProfileWrites(int)
 {}
 
-int CStorage::IsOptionsWriteInProgressOrPending(int)
-{ return {}; }
+int CStorage::IsOptionsWriteInProgressOrPending(int profile)
+{
+    return profile >= 0 && profile < 4 ? 0 : 0;
+}
 
 void CStorage::InitialiseGenericData()
 {}
@@ -624,17 +812,31 @@ unsigned int CStorage::CRC(unsigned char*, int)
 void CStorage::ClearProfileWriteTimer(int)
 {}
 
-void CStorage::SetOptionsIcon(unsigned char*, unsigned int)
-{}
+void CStorage::SetOptionsIcon(unsigned char* data, unsigned int size)
+{
+    unsigned char* replacement = nullptr;
+    if (data != nullptr && size != 0)
+    {
+        replacement = static_cast<unsigned char*>(std::malloc(size));
+        if (replacement != nullptr)
+            std::memcpy(replacement, data, size);
+    }
+    std::free(g_xboxOptionsIcon);
+    g_xboxOptionsIcon = replacement;
+    g_xboxOptionsIconSize = replacement != nullptr ? size : 0;
+}
 
-std::string CStorage::GetOptionsFilename(int)
-{ return {}; }
+std::string CStorage::GetOptionsFilename(int profile)
+{
+    return profile >= 0 && profile < 4 ? std::string("options_") + std::to_string(profile)
+                                       : std::string();
+}
 
 unsigned int CStorage::SaveOptionsThreadProc(int)
-{ return {}; }
+{ return 0; }
 
 unsigned int CStorage::LoadOptionsThreadProc(int)
-{ return {}; }
+{ return 0; }
 
 void CStorage::CheckForProfileUpdatesRequired()
 {}
@@ -646,10 +848,12 @@ void CStorage::TickOptions()
 {}
 
 int CStorage::IsOptionsWriteInProgress()
-{ return {}; }
+{ return 0; }
 
-void CStorage::DeleteOptionsFile(int)
-{}
+void CStorage::DeleteOptionsFile(int profile)
+{
+    DeleteOptionsData(profile);
+}
 
 int CStorage::saveInfoSortfn(const void*, const void*)
 { return {}; }
@@ -728,10 +932,10 @@ void CStorage::GenericDataTick()
 {}
 
 unsigned int CStorage::GetOptionsIconSize()
-{ return {}; }
+{ return g_xboxOptionsIconSize; }
 
 unsigned char* CStorage::GetOptionsIconData()
-{ return {}; }
+{ return g_xboxOptionsIcon; }
 
 
 void C4JStorage::SetSaveDeviceSelected(unsigned int, bool)
